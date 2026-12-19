@@ -1,0 +1,6 @@
+{
+  "name": "Mira Rénov",
+  "description": "Studio d'isolation intérieure, de doublage et de finitions architecturales — site vitrine et interface d'administration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,226 @@
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { motion, useScroll, useSpring } from "motion/react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
+
+const NAV_LINKS = [
+  { label: "Accueil", href: "/" },
+  { label: "Services", href: "/services" },
+  { label: "Réalisations", href: "/realisations" },
+  { label: "À propos", href: "/informations" },
+  { label: "Avis", href: "/reviews" },
+  { label: "Contact", href: "/contact#coordonnees" },
+];
+
+export default function Navbar() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [phone, setPhone] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/text", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((result) => {
+        const data = result?.data || result;
+        if (!cancelled && typeof data?.phone === "string" && data.phone.trim()) {
+          setPhone(data.phone.trim());
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname, location.hash]);
+
+  const phoneHref = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : null;
+
+  const handleLinkClick = (href) => {
+    setIsOpen(false);
+    if (href.includes("#")) {
+      const [pathPart, hashPart] = href.split("#");
+      if (location.pathname === pathPart) {
+        const target = document.getElementById(hashPart);
+        if (target) {
+          const top = target.getBoundingClientRect().top + window.scrollY - 88;
+          window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        }
+      }
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleQuoteClick = (e) => {
+    e.preventDefault();
+    setIsOpen(false);
+    if (location.pathname === "/contact") {
+      const target = document.getElementById("coordonnees");
+      if (target) {
+        const top = target.getBoundingClientRect().top + window.scrollY - 88;
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        return;
+      }
+    }
+    navigate("/contact#coordonnees");
+  };
+
+  return (
+    <header
+      className={`sticky top-0 z-50 w-full transition-colors duration-200 ${
+        scrolled
+          ? "border-b border-rule bg-ivory/95 backdrop-blur-md shadow-xs"
+          : "border-b border-rule/80 bg-ivory"
+      }`}
+    >
+      {/* Innovative scroll-linked architectural progress hairline */}
+      <div className="relative h-[2.5px] w-full bg-cream" aria-hidden="true">
+        <motion.div
+          className="h-full w-full origin-left bg-gold-bright"
+          style={{ scaleX: smoothProgress }}
+        />
+      </div>
+
+      <div className="mx-auto flex h-[72px] max-w-[1380px] items-center justify-between gap-8 px-5 sm:px-8 lg:px-12">
+        {/* Zone 1: Brand Wordmark */}
+        <Link
+          to="/"
+          onClick={() => handleLinkClick("/")}
+          className="inline-flex items-center gap-2.5 font-display text-[23px] font-bold leading-none tracking-[-0.025em] text-umber whitespace-nowrap shrink-0 transition-colors hover:text-gold"
+        >
+          <span
+            className="flex h-7 w-7 items-center justify-center rounded-sm bg-umber text-[13px] font-bold text-gold-bright transition-transform duration-200 hover:scale-105"
+            aria-hidden="true"
+          >
+            M
+          </span>
+          <span>MIRA</span>
+        </Link>
+
+        {/* Zone 2: Primary Navigation */}
+        <nav
+          aria-label="Navigation principale"
+          className="hidden items-center gap-8 md:flex"
+        >
+          {NAV_LINKS.map((link) => {
+            const basePath = link.href.split("#")[0] || "/";
+            const isActive = location.pathname === basePath;
+            return (
+              <Link
+                key={link.href}
+                to={link.href}
+                onClick={() => handleLinkClick(link.href)}
+                className={`group relative py-1.5 text-[13.5px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                  isActive ? "text-umber font-semibold" : "text-stone hover:text-umber"
+                }`}
+              >
+                {link.label}
+                {isActive ? (
+                  <motion.span
+                    layoutId="navbar-active-underline"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-x-0 bottom-0 h-[1.5px] bg-gold-bright"
+                  />
+                ) : (
+                  <span className="absolute inset-x-0 bottom-0 h-[1.5px] origin-left scale-x-0 bg-gold-bright/70 transition-transform duration-200 group-hover:scale-x-100" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Single Primary Action */}
+        <div className="flex items-center gap-3 shrink-0">
+          <Link
+            to="/contact#coordonnees"
+            onClick={handleQuoteClick}
+            className="hidden items-center gap-2 rounded-sm bg-umber px-5 py-2.5 text-[13px] font-semibold text-ivory whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-gold-bright hover:text-umber md:inline-flex"
+          >
+            <span>Devis gratuit</span>
+            <ArrowUpRight size={14} strokeWidth={2} />
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-label={isOpen ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={isOpen}
+            className="flex h-11 w-11 items-center justify-center rounded-sm border border-rule text-umber transition-colors hover:border-gold hover:text-gold md:hidden cursor-pointer"
+          >
+            {isOpen ? <X size={20} strokeWidth={1.7} /> : <Menu size={20} strokeWidth={1.7} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Drawer */}
+      <div
+        className={`overflow-hidden border-t border-rule bg-ivory transition-all duration-250 ease-out md:hidden ${
+          isOpen ? "max-h-[560px] opacity-100" : "pointer-events-none max-h-0 border-t-transparent opacity-0"
+        }`}
+      >
+        <div className="mx-auto max-w-[1380px] px-5 py-6">
+          <nav aria-label="Menu mobile" className="flex flex-col divide-y divide-rule/80">
+            {NAV_LINKS.map((link, index) => {
+              const basePath = link.href.split("#")[0] || "/";
+              const isActive = location.pathname === basePath;
+              return (
+                <Link
+                  key={link.href}
+                  to={link.href}
+                  onClick={() => handleLinkClick(link.href)}
+                  className="flex items-center justify-between py-3.5 text-base font-medium transition-colors"
+                >
+                  <span className={isActive ? "text-gold" : "text-umber"}>
+                    {link.label}
+                  </span>
+                  <span className="font-mono text-xs tabular-nums text-stone-light">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="mt-6 flex flex-col gap-3">
+            <Link
+              to="/contact#coordonnees"
+              onClick={handleQuoteClick}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-sm bg-umber text-sm font-semibold text-ivory transition-colors hover:bg-gold-bright hover:text-umber"
+            >
+              <span>Demander un devis gratuit</span>
+              <ArrowUpRight size={16} />
+            </Link>
+
+            {phone && phoneHref && (
+              <a
+                href={phoneHref}
+                className="flex h-11 w-full items-center justify-center rounded-sm border border-rule-strong text-sm font-medium text-umber transition-colors hover:border-gold hover:text-gold tabular-nums"
+              >
+                {phone}
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
