@@ -132,18 +132,18 @@ export default function AdminLayout() {
             }`}
           >
             <div className="h-9 w-9 shrink-0 rounded-sm border border-gold-bright/40 bg-gold-bright/15 flex items-center justify-center">
-              <span className="font-display text-lg font-medium text-gold-bright">
-                M
+              <span className="font-display text-[11px] font-extrabold tracking-[0.04em] text-gold-bright">
+                MRI
               </span>
             </div>
 
             {sidebarOpen && (
               <div className="text-left min-w-0">
-                <div className="font-display text-lg leading-none tracking-[0.08em] text-ivory truncate">
-                  MIRA RÉNOV
+                <div className="font-display text-lg leading-none tracking-[0.06em] text-ivory truncate">
+                  MIRA
                 </div>
-                <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.18em] text-gold-bright/80">
-                  Administration
+                <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-gold-bright/90 truncate">
+                  Rénovation Extérieure
                 </div>
               </div>
             )}
@@ -254,16 +254,16 @@ export default function AdminLayout() {
                 className="flex items-center gap-3 cursor-pointer"
               >
                 <div className="h-9 w-9 shrink-0 rounded-sm border border-gold-bright/40 bg-gold-bright/15 flex items-center justify-center">
-                  <span className="font-display text-lg font-medium text-gold-bright">
-                    M
+                  <span className="font-display text-[11px] font-extrabold tracking-[0.04em] text-gold-bright">
+                    MRI
                   </span>
                 </div>
                 <div className="text-left">
-                  <div className="font-display text-lg leading-none tracking-[0.08em] text-ivory">
-                    MIRA RÉNOV
+                  <div className="font-display text-lg leading-none tracking-[0.06em] text-ivory">
+                    MIRA
                   </div>
-                  <div className="mt-1 text-[10px] uppercase tracking-[0.18em] text-gold-bright/80">
-                    Administration
+                  <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-gold-bright/90">
+                    Rénovation Extérieure
                   </div>
                 </div>
               </button>
@@ -370,7 +370,7 @@ export default function AdminLayout() {
                   <div className="text-xs font-semibold text-umber max-w-[140px] truncate">
                     {adminName}
                   </div>
-                  <div className="text-[10px] text-stone">Mira Rénov</div>
+                  <div className="text-[10px] text-stone">Mira Rénovation Extérieure</div>
                 </div>
                 <ChevronDown size={14} className="hidden sm:block text-stone" />
               </button>

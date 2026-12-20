@@ -133,11 +133,11 @@ export default function Reviews() {
           <div className="mt-4 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
             <div className="max-w-2xl">
               <h1 className="font-display text-[clamp(2.5rem,5vw,4.5rem)] font-normal leading-[1.03] tracking-[-0.02em] text-umber">
-                Le confort au quotidien,{" "}
-                <span className="italic text-gold">raconté par nos clients.</span>
+                La qualité du travail,{" "}
+                <span className="italic text-gold">confirmée par nos clients.</span>
               </h1>
               <p className="mt-5 text-[15px] leading-7 text-taupe">
-                Des retours authentiques de propriétaires qui nous ont confié leurs espaces, de la première visite aux finitions.
+                Retours authentiques publiés après réception des chantiers : respect des délais, propreté et tenue des finitions.
               </p>
             </div>
 

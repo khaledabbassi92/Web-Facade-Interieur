@@ -49,10 +49,10 @@ export default function Footer() {
         <div className="flex flex-col justify-between gap-6 border-b border-ivory/12 py-12 md:flex-row md:items-end lg:py-14">
           <div className="max-w-xl">
             <p className="text-xs font-medium tracking-[0.06em] text-gold-bright">
-              Travaux sous garantie décennale · Île-de-France
+              Entreprise assurée · Garantie décennale · Île-de-France
             </p>
             <h2 className="mt-3 font-display text-3xl font-bold leading-tight tracking-[-0.025em] text-white sm:text-4xl">
-              Parlons d&rsquo;un intérieur pensé pour durer.
+              Besoin d&rsquo;un devis clair pour vos travaux ?
             </h2>
           </div>
 
@@ -72,15 +72,17 @@ export default function Footer() {
             <Link
               to="/"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="font-display text-4xl font-semibold tracking-[0.05em] text-ivory transition-colors hover:text-gold-bright"
+              className="inline-flex flex-col leading-none transition-opacity hover:opacity-85"
             >
-              MIRA
+              <span className="font-display text-4xl font-extrabold tracking-[0.04em] text-ivory">
+                MIRA
+              </span>
+              <span className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-bright">
+                Rénovation Extérieure
+              </span>
             </Link>
-            <p className="mt-2 text-xs tracking-[0.08em] text-gold-bright/90">
-              Espaces · Matières · Confort intérieur
-            </p>
             <p className="mt-5 max-w-sm text-sm leading-7 text-ivory/70">
-              Nous accompagnons la transformation de vos pièces grâce à une isolation maîtrisée, des doublages précis et des finitions lumineuses.
+              Visite technique sur place, devis détaillé poste par poste et suivi direct du chantier jusqu&rsquo;à la réception finale.
             </p>
 
             {textData.address && (
@@ -113,7 +115,7 @@ export default function Footer() {
           {/* Navigation Column */}
           <div className="lg:col-span-2">
             <h3 className="text-xs font-semibold tracking-[0.08em] text-gold-bright">
-              Maison Mira
+              L&rsquo;entreprise
             </h3>
             <ul className="mt-5 space-y-3">
               {INFO_LINKS.map((item) => (
@@ -166,7 +168,7 @@ export default function Footer() {
         {/* Bottom Legal Bar */}
         <div className="flex flex-col gap-3 border-t border-ivory/12 py-6 text-xs text-ivory/50 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>© 2026 Mira Rénov</span>
+            <span>© 2026 Mira Rénovation Extérieure</span>
             <span aria-hidden="true">·</span>
             <span>RCS Créteil 928 791 672</span>
           </div>

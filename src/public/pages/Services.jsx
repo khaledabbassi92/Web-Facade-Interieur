@@ -88,33 +88,33 @@ const BENEFITS = [
   {
     num: "01",
     icon: ThermometerSun,
-    title: "Confort homogène",
-    text: "Une isolation bien pensée agit sur la sensation thermique, la régularité de température et la qualité d'usage de chaque pièce.",
+    title: "Confort thermique durable",
+    text: "Une isolation dimensionnée selon vos murs réduit les pertes de chaleur et améliore la température réelle dans chaque pièce.",
   },
   {
     num: "02",
     icon: Paintbrush,
-    title: "Respect des volumes",
-    text: "Nous soignons les raccords, les alignements et les surfaces pour que les améliorations techniques s'intègrent naturellement au lieu.",
+    title: "Finitions prêtes à l'usage",
+    text: "Des alignements droits, des joints réguliers et des supports préparés avec soin pour faciliter la suite de vos travaux.",
   },
   {
     num: "03",
     icon: ShieldCheck,
-    title: "Choix pérennes",
-    text: "Des matériaux et une mise en œuvre sélectionnés selon les caractéristiques réelles de votre logement.",
+    title: "Matériaux adaptés & garantis",
+    text: "Chaque système est choisi selon la nature exacte du support et couvert par la garantie décennale pendant 10 ans.",
   },
 ];
 
 const PROCESS = [
   {
     number: "01",
-    title: "Visite & diagnostic",
-    text: "Nous découvrons votre logement, écoutons vos priorités et relevons les contraintes des pièces avant toute proposition.",
+    title: "Visite & relevé technique",
+    text: "Nous contrôlons l'état des murs, relevons les dimensions et validons vos priorités directement sur place.",
   },
   {
     number: "02",
-    title: "Chiffrage & conseils",
-    text: "Vous recevez un devis clair et détaillé, sans frais cachés, avec des solutions techniques adaptées à votre budget.",
+    title: "Devis détaillé poste par poste",
+    text: "Vous recevez un chiffrage écrit précisant matériaux, épaisseurs, délais et modalités avant tout engagement.",
   },
   {
     number: "03",

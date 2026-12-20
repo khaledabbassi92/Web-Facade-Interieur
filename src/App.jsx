@@ -94,7 +94,7 @@ function Layout() {
               path="/admin/login"
               element={
                 <>
-                  <SEO title="Connexion administration | Mira Rénov" />
+                  <SEO title="Connexion administration | Mira Rénovation Extérieure" />
                   <AdminLogin />
                 </>
               }
@@ -107,7 +107,7 @@ function Layout() {
                 path="dashboard"
                 element={
                   <>
-                    <SEO title="Tableau de bord | Mira Rénov Admin" />
+                    <SEO title="Tableau de bord | Mira Rénovation Extérieure Admin" />
                     <Dashboard />
                   </>
                 }
@@ -116,7 +116,7 @@ function Layout() {
                 path="editeur-dynamique"
                 element={
                   <>
-                    <SEO title="Médiathèque & projets | Mira Rénov Admin" />
+                    <SEO title="Médiathèque & projets | Mira Rénovation Extérieure Admin" />
                     <DynamicEditor />
                   </>
                 }
@@ -125,7 +125,7 @@ function Layout() {
                 path="editeur-statique"
                 element={
                   <>
-                    <SEO title="Coordonnées | Mira Rénov Admin" />
+                    <SEO title="Coordonnées | Mira Rénovation Extérieure Admin" />
                     <StaticEditor />
                   </>
                 }
@@ -134,7 +134,7 @@ function Layout() {
                 path="avis"
                 element={
                   <>
-                    <SEO title="Avis publiés | Mira Rénov Admin" />
+                    <SEO title="Avis publiés | Mira Rénovation Extérieure Admin" />
                     <ReviewsManager />
                   </>
                 }
@@ -143,7 +143,7 @@ function Layout() {
                 path="demandes-avis"
                 element={
                   <>
-                    <SEO title="Demandes d'avis | Mira Rénov Admin" />
+                    <SEO title="Demandes d'avis | Mira Rénovation Extérieure Admin" />
                     <ReviewsDemands />
                   </>
                 }
@@ -158,7 +158,7 @@ function Layout() {
                 path="/"
                 element={
                   <PageTransition>
-                    <SEO title="Isolation intérieure & confort architectural | Mira Rénov" />
+                    <SEO title="Mira Rénovation Extérieure | Devis, travaux & isolation" />
                     <Home />
                   </PageTransition>
                 }
@@ -167,7 +167,7 @@ function Layout() {
                 path="/services"
                 element={
                   <PageTransition>
-                    <SEO title="Isolation des murs, doublage et finitions intérieures | Mira Rénov" />
+                    <SEO title="Prestations & savoir-faire | Mira Rénovation Extérieure" />
                     <Services />
                   </PageTransition>
                 }
@@ -176,7 +176,7 @@ function Layout() {
                 path="/realisations"
                 element={
                   <PageTransition>
-                    <SEO title="Nos réalisations intérieures | Mira Rénov" />
+                    <SEO title="Réalisations de chantiers | Mira Rénovation Extérieure" />
                     <Realisations />
                   </PageTransition>
                 }
@@ -185,7 +185,7 @@ function Layout() {
                 path="/informations"
                 element={
                   <PageTransition>
-                    <SEO title="Notre approche du confort intérieur | Mira Rénov" />
+                    <SEO title="Entreprise, garanties & informations | Mira Rénovation Extérieure" />
                     <Informations />
                   </PageTransition>
                 }
@@ -194,7 +194,7 @@ function Layout() {
                 path="/contact"
                 element={
                   <PageTransition>
-                    <SEO title="Contact & devis pour vos travaux intérieurs | Mira Rénov" />
+                    <SEO title="Contact & devis gratuit | Mira Rénovation Extérieure" />
                     <Contact />
                   </PageTransition>
                 }
@@ -203,7 +203,7 @@ function Layout() {
                 path="/reviews"
                 element={
                   <PageTransition>
-                    <SEO title="Avis clients | Mira Rénov" />
+                    <SEO title="Avis clients vérifiés | Mira Rénovation Extérieure" />
                     <Reviews />
                   </PageTransition>
                 }

@@ -24,8 +24,8 @@ const PILLARS = [
 ];
 
 const REGULATORY_ROWS = [
-  { label: "Raison sociale", value: "Mira Rénov (SAS)" },
-  { label: "Activité", value: "Isolation intérieure, doublage et finitions" },
+  { label: "Raison sociale", value: "Mira Rénovation Extérieure (SAS)" },
+  { label: "Activité", value: "Isolation, doublage et travaux de rénovation" },
   { label: "Immatriculation", value: "RCS Créteil 928 791 672" },
   { label: "Zone d'intervention", value: "Île-de-France et départements limitrophes" },
   { label: "Assurances", value: "Responsabilité civile professionnelle & garantie décennale à jour" },
@@ -55,16 +55,16 @@ export default function Informations() {
         <div className="mx-auto grid max-w-[1380px] gap-12 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
             <p className="text-xs font-medium tracking-[0.08em] text-gold">
-              À propos de Mira Rénov
+              À propos de Mira Rénovation Extérieure
             </p>
             <h1 className="mt-4 font-display text-[clamp(2.5rem,5.2vw,4.8rem)] font-normal leading-[1.03] tracking-[-0.02em] text-umber">
-              Le confort commence par{" "}
+              Des engagements précis,{" "}
               <span className="italic text-gold">
-                une lecture juste de vos espaces.
+                vérifiables avant chaque chantier.
               </span>
             </h1>
             <p className="mt-6 max-w-2xl text-[15.5px] leading-8 text-taupe">
-              Nous abordons l&rsquo;isolation intérieure comme un travail d&rsquo;équilibre : améliorer la performance thermique, respecter les volumes existants et livrer des surfaces qui s&rsquo;intègrent naturellement à votre lieu de vie.
+              Nous privilégions la méthode et la transparence : visite technique préalable, choix des matériaux justifié, devis écrit détaillé et travaux couverts par notre garantie décennale.
             </p>
           </div>
 
@@ -94,7 +94,7 @@ export default function Informations() {
             Nos garanties
           </p>
           <h2 className="mt-3 max-w-2xl font-display text-3xl font-normal text-umber sm:text-5xl">
-            Une exigence constante, à chaque étape du chantier.
+            Des garanties concrètes pour sécuriser vos travaux.
           </h2>
 
           <div className="mt-14 grid grid-cols-1 divide-y divide-rule border-y border-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0">

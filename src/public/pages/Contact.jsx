@@ -76,11 +76,11 @@ export default function Contact() {
             Contact &amp; devis
           </p>
           <h1 className="mt-4 max-w-3xl font-display text-[clamp(2.4rem,5.2vw,4.4rem)] font-bold leading-[1.03] tracking-[-0.03em] text-umber">
-            Parlons de votre{" "}
-            <span className="text-gold">projet d&rsquo;intérieur.</span>
+            Contactez-nous pour{" "}
+            <span className="text-gold">votre devis gratuit.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-[15.5px] leading-relaxed text-taupe">
-            Isoler un mur, repenser un doublage ou préparer vos finitions : appelez-nous ou écrivez-nous pour convenir d&rsquo;une visite technique et d&rsquo;un devis détaillé.
+            Appelez-nous ou écrivez-nous directement pour planifier une visite technique sur place et recevoir un devis écrit détaillé sous 48h ouvrées après relevé.
           </p>
         </div>
       </section>
@@ -302,10 +302,10 @@ export default function Contact() {
                 Accompagnement de proximité
               </p>
               <h2 className="mt-3 font-display text-3xl font-bold leading-tight tracking-[-0.02em] text-umber">
-                Une première visite claire et sans engagement.
+                Visite sur place &amp; devis sans engagement.
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-taupe">
-                Nous prenons le temps d&rsquo;observer chaque pièce, de mesurer vos besoins thermiques et de vous présenter les finitions adaptées avant d&rsquo;établir un devis détaillé.
+                Nous contrôlons les supports existants, prenons les mesures nécessaires et vous remettons un devis précis détaillant matériaux, étapes et délais.
               </p>
 
               <div className="mt-7 space-y-3 border-t border-rule-strong/60 pt-6 text-xs font-medium text-umber">

@@ -59,67 +59,67 @@ const SERVICES = [
     id: "isolation-murs-interieurs",
     num: "01",
     icon: Building2,
-    tag: "Enveloppe intérieure",
-    title: "Matières & murs intérieurs",
-    text: "Chaque paroi est étudiée selon son exposition, sa structure et la lumière de la pièce, pour renforcer le confort thermique sans dénaturer vos volumes.",
-    highlights: ["Diagnostic paroi par paroi", "Isolants adaptés au support", "Rendu net prêt à peindre"],
+    tag: "Diagnostic & pose",
+    title: "Isolation des murs",
+    text: "Nous vérifions l'état de chaque paroi, son exposition et son taux d'humidité avant de choisir l'isolant et la technique de pose les plus adaptés.",
+    highlights: ["Relevé technique sur place", "Matériaux adaptés au support", "Surfaces prêtes à finir"],
   },
   {
     id: "isolation-thermique",
     num: "02",
     icon: Layers3,
-    tag: "Performance ITI",
-    title: "Confort thermique (ITI)",
-    text: "Une isolation intérieure rigoureuse qui stabilise la température hiver comme été et valorise durablement votre logement.",
-    highlights: ["Déperditions fortement réduites", "Ponts thermiques traités", "Épaisseurs optimisées"],
+    tag: "Performance thermique",
+    title: "Isolation thermique (ITI)",
+    text: "Une isolation dimensionnée pour réduire vos pertes de chaleur, stabiliser la température des pièces et valoriser votre patrimoine sur le long terme.",
+    highlights: ["Pertes thermiques réduites", "Ponts thermiques traités", "Épaisseurs adaptées au lieu"],
   },
   {
     id: "enduits-finitions",
     num: "03",
     icon: Hammer,
-    tag: "Plâtrerie & finitions",
+    tag: "Finitions soignées",
     title: "Doublages & finitions",
-    text: "Des doublages d'équerre, des joints invisibles et des angles impeccables : la qualité d'un chantier se lit dans la lumière rasante.",
-    highlights: ["Ossature ou pose collée", "Bandes et enduits soignés", "Surfaces planes et lumineuses"],
+    text: "Pose rigoureuse d'équerre, alignements propres, bandes et enduits réguliers : chaque surface est livrée plane, nette et prête pour la mise en peinture.",
+    highlights: ["Ossature ou pose collée", "Joints et enduits réguliers", "Angles nets et durables"],
   },
   {
     id: "reparation-supports",
     num: "04",
     icon: Wrench,
-    tag: "Volumes hauts",
+    tag: "Plafonds & combles",
     title: "Plafonds & rampants",
-    text: "Un traitement attentif des hauteurs et combles pour limiter les pertes par le haut et structurer élégamment vos pièces de vie.",
-    highlights: ["Faux plafonds isolants", "Rampants sous toiture", "Intégration des éclairages"],
+    text: "Traitement précis des zones hautes et des combles pour limiter les déperditions par la toiture et optimiser votre confort été comme hiver.",
+    highlights: ["Plafonds isolants", "Rampants sous toiture", "Intégration des réseaux"],
   },
 ];
 
 const PROCESS_STEPS = [
-  ["01", "Visite technique sur place", "Observation des murs, des supports existants et de vos habitudes de vie avant toute proposition."],
-  ["02", "Devis écrit et transparent", "Détail précis des matériaux retenus, des épaisseurs isolantes, du budget et du calendrier."],
-  ["03", "Exécution propre & maîtrisée", "Protection intégrale des sols et accès, pose méthodique et suivi quotidien du chantier."],
-  ["04", "Réception avec vous", "Contrôle minutieux de chaque surface et remise d'un espace propre, prêt à vivre."],
+  ["01", "Visite & relevé sur place", "Examen des murs, des accès et de vos besoins réels avant toute recommandation technique."],
+  ["02", "Devis écrit et détaillé", "Chiffrage poste par poste précisant matériaux, épaisseurs, délais d'intervention et conditions."],
+  ["03", "Chantier organisé & propre", "Protection des sols et abords, avancement planifié et suivi quotidien par le même responsable."],
+  ["04", "Réception & garanties", "Vérification de chaque surface avec vous, nettoyage final et remise des documents de garantie."],
 ];
 
 const FAQS = [
   {
-    question: "Quel budget prévoir pour isoler une pièce ?",
+    question: "Comment est calculé le prix des travaux ?",
     answer:
-      "Le montant dépend de la surface, de l'état des supports, du système isolant retenu et du niveau de finition. Après une visite technique, nous vous remettons un devis détaillé poste par poste, avant tout engagement.",
+      "Le tarif dépend de la surface à traiter, de l'état des supports, des matériaux retenus et du niveau de finition. Après visite technique, vous recevez un devis chiffré poste par poste avant tout engagement.",
   },
   {
-    question: "Combien de temps durent les travaux ?",
+    question: "Quels sont les délais d'intervention ?",
     answer:
-      "Selon l'ampleur du logement et les pièces concernées, nous établissons un planning réaliste dès la validation du devis et nous nous y tenons jusqu'à la réception.",
+      "Un calendrier précis est fixé dès la validation du devis selon la surface et la configuration du chantier. Nous vous tenons informé de chaque étape jusqu'à la livraison.",
   },
   {
-    question: "Les finitions intérieures sont-elles comprises ?",
+    question: "Les finitions sont-elles prises en charge ?",
     answer:
-      "Oui. Nous prenons en charge les doublages, la pose des plaques de plâtre, les reprises de joints et la préparation soignée des surfaces avant mise en peinture.",
+      "Oui. Nous assurons les doublages, la pose des plaques de plâtre, le traitement des joints et la préparation complète des surfaces prêtes à peindre.",
   },
   {
-    question: "Mes travaux sont-ils couverts ?",
+    question: "Quelles garanties couvrent le chantier ?",
     answer:
-      "Oui, nos interventions relèvent de la garantie décennale et nos attestations officielles sont consultables et vérifiables avant tout démarrage de chantier.",
+      "Tous nos travaux sont couverts par la garantie décennale et notre responsabilité civile professionnelle. Nos attestations à jour sont vérifiables avant le démarrage.",
   },
 ];
 
@@ -419,15 +419,15 @@ export default function Home() {
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
               className="lg:col-span-8"
             >
-              <Eyebrow light>Mira Rénov · Île-de-France</Eyebrow>
+              <Eyebrow light>Mira Rénovation Extérieure · Île-de-France</Eyebrow>
 
               <h1 className="mt-5 font-display text-[clamp(2.4rem,5.5vw,4.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-white">
-                Le confort durable,{" "}
-                <span className="text-gold-bright">façonné avec exigence.</span>
+                Des travaux fiables,{" "}
+                <span className="text-gold-bright">livrés selon nos engagements.</span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-white/85 sm:text-[17px]">
-                Isolation thermique intérieure, doublages de précision et finitions soignées — un interlocuteur unique pour des pièces paisibles toute l&rsquo;année.
+                Isolation thermique, doublages et finitions soignées : visite technique gratuite, devis détaillé poste par poste et un seul interlocuteur jusqu&rsquo;à la réception.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center gap-4">
@@ -510,10 +510,10 @@ export default function Home() {
       <section className="border-b border-rule bg-ivory-soft">
         <div className="mx-auto grid max-w-[1380px] grid-cols-1 divide-y divide-rule sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
           {[
-            { icon: ShieldCheck, title: "Chantier protégé", text: "Sols, accès et propreté suivis chaque jour" },
-            { icon: BadgeCheck, title: "Certifié & assuré", text: "Qualifications vérifiables et garantie décennale" },
-            { icon: CheckCircle2, title: "Devis détaillé", text: "Chaque poste expliqué avant le démarrage" },
-            { icon: HeartHandshake, title: "Suivi direct", text: "Un seul responsable de la visite à la réception" },
+            { icon: ShieldCheck, title: "Chantier protégé", text: "Sols, accès et propreté maintenus chaque jour" },
+            { icon: BadgeCheck, title: "Assurance décennale", text: "Attestations officielles vérifiables avant travaux" },
+            { icon: CheckCircle2, title: "Devis détaillé", text: "Postes, matériaux et délais précisés par écrit" },
+            { icon: HeartHandshake, title: "Interlocuteur unique", text: "Un seul responsable du diagnostic à la livraison" },
           ].map(({ icon: Icon, title, text }) => (
             <div key={title} className="flex items-start gap-3.5 px-5 py-6 sm:px-7 lg:py-7">
               <Icon size={18} strokeWidth={1.7} className="mt-0.5 shrink-0 text-gold" />
@@ -833,12 +833,12 @@ export default function Home() {
           <div className="lg:col-span-6">
             <Eyebrow light>Notre méthode</Eyebrow>
             <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] tracking-[-0.025em] text-white sm:text-5xl">
-              Quatre étapes maîtrisées, du diagnostic à la réception.
+              Une méthode claire, du relevé technique à la réception.
             </h2>
             <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-white/75">
-              Chaque chantier est conduit directement par{" "}
+              Chaque intervention est pilotée directement par{" "}
               <span className="font-semibold text-white">{EXPERT_NAME}</span>, avec{" "}
-              {experienceYears} ans d&rsquo;expérience dédiée à l&rsquo;isolation et aux doublages intérieurs.
+              {experienceYears} ans d&rsquo;expérience terrain en isolation, doublage et rénovation.
             </p>
 
             <ol className="mt-10 divide-y divide-white/12 border-y border-white/12">
@@ -984,10 +984,10 @@ export default function Home() {
             {!reviewsLoading && !reviewsError && reviews.length === 0 && (
               <div className="mt-8 rounded-sm border border-rule bg-white p-8 shadow-card">
                 <p className="font-display text-2xl font-semibold text-umber">
-                  Partagez votre expérience avec Mira Rénov.
+                  Partagez votre avis sur notre intervention.
                 </p>
                 <p className="mt-2.5 text-sm leading-relaxed text-stone">
-                  Vous nous avez récemment confié vos travaux d&rsquo;isolation ou de doublage ? Votre retour aide nos prochains clients à se projeter.
+                  Vous nous avez récemment confié vos travaux ? Votre retour concret aide nos futurs clients à évaluer la qualité de notre suivi.
                 </p>
                 <Link
                   to="/reviews"
@@ -1111,10 +1111,10 @@ export default function Home() {
           <div className="max-w-2xl text-white">
             <Eyebrow light>Parlons de votre projet</Eyebrow>
             <h2 className="mt-4 font-display text-4xl font-bold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-6xl">
-              Un intérieur plus confortable commence par un échange.
+              Planifiez une visite technique pour obtenir votre devis.
             </h2>
             <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-white/80">
-              Isolation des murs, doublages ou finitions complètes : présentez-nous votre lieu pour obtenir un premier avis et un devis lisible.
+              Présentez-nous votre chantier : nous nous déplaçons pour vérifier les supports, conseiller la solution adaptée et remettre un devis écrit détaillé.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-4">

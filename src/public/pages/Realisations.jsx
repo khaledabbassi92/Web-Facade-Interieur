@@ -111,8 +111,8 @@ export default function Realisations() {
 
           <div className="mt-4 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <h1 className="font-display text-[clamp(2.5rem,5vw,4.5rem)] font-normal leading-[1.03] tracking-[-0.02em] text-umber">
-              Des intérieurs pensés,{" "}
-              <span className="italic text-gold">des détails maîtrisés.</span>
+              Nos chantiers livrés,{" "}
+              <span className="italic text-gold">photos à l&rsquo;appui.</span>
             </h1>
 
             <div className="flex flex-wrap items-center justify-between gap-6 lg:justify-end">

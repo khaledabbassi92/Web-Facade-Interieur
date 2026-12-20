@@ -81,8 +81,8 @@ export default function AdminLogin({ onLoginSuccess }) {
             <span className="font-display text-3xl font-medium tracking-[0.08em] text-ivory">
               MIRA
             </span>
-            <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-gold-bright">
-              Rénov
+            <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-gold-bright">
+              Rénovation Extérieure
             </span>
           </Link>
           <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-ivory/50">
@@ -122,7 +122,7 @@ export default function AdminLogin({ onLoginSuccess }) {
             <span>Retour au site</span>
           </Link>
           <span className="lg:hidden font-display text-xl font-medium tracking-[0.08em] text-umber">
-            MIRA <span className="text-[10px] font-sans uppercase tracking-[0.2em] text-gold">Rénov</span>
+            MIRA <span className="text-[10px] font-sans uppercase tracking-[0.14em] text-gold">Rénovation Extérieure</span>
           </span>
         </div>
 
@@ -229,13 +229,13 @@ export default function AdminLogin({ onLoginSuccess }) {
 
             <div className="mt-6 pt-5 border-t border-rule flex items-center gap-2 text-xs text-stone">
               <ShieldCheck size={14} className="text-gold shrink-0" />
-              <span>Accès réservé à l'administration Mira Rénov</span>
+              <span>Accès réservé à l'administration Mira Rénovation Extérieure</span>
             </div>
           </div>
         </div>
 
         <p className="text-[11px] text-stone-light text-center lg:text-left">
-          © {new Date().getFullYear()} Mira Rénov · Console de gestion
+          © {new Date().getFullYear()} Mira Rénovation Extérieure · Console de gestion
         </p>
       </main>
     </div>

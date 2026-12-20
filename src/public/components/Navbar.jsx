@@ -105,15 +105,22 @@ export default function Navbar() {
         <Link
           to="/"
           onClick={() => handleLinkClick("/")}
-          className="inline-flex items-center gap-2.5 font-display text-[23px] font-bold leading-none tracking-[-0.025em] text-umber whitespace-nowrap shrink-0 transition-colors hover:text-gold"
+          className="inline-flex items-center gap-3 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
         >
           <span
-            className="flex h-7 w-7 items-center justify-center rounded-sm bg-umber text-[13px] font-bold text-gold-bright transition-transform duration-200 hover:scale-105"
+            className="flex h-9 px-2 items-center justify-center rounded-sm border border-gold-bright/50 bg-umber font-display text-[12px] font-extrabold tracking-[0.06em] text-gold-bright"
             aria-hidden="true"
           >
-            M
+            MRI
           </span>
-          <span>MIRA</span>
+          <span className="flex flex-col leading-none">
+            <span className="font-display text-[20px] font-extrabold tracking-[0.04em] text-umber">
+              MIRA
+            </span>
+            <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+              Rénovation Extérieure
+            </span>
+          </span>
         </Link>
 
         {/* Zone 2: Primary Navigation */}
