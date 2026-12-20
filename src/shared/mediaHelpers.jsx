@@ -172,21 +172,38 @@ export function normalizeFacades(data) {
   return [];
 }
 
-export function SlotMedia({ src, alt = "Mira Rénov", style, className = "" }) {
-  const [loaded, setLoaded] = useState(false);
+export function SlotMedia({
+  src,
+  alt = "Mira Rénov",
+  style,
+  className = "",
+  priority = false,
+}) {
+  const [loaded, setLoaded] = useState(priority);
   const [hasError, setHasError] = useState(false);
   const imgRef = useRef(null);
   const isVideo = isVideoUrl(src);
 
   useEffect(() => {
-    setLoaded(false);
     setHasError(false);
+    if (priority) {
+      setLoaded(true);
+      return;
+    }
+    setLoaded(false);
     if (!isVideo && imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
       setLoaded(true);
     }
-  }, [src, isVideo]);
+  }, [src, isVideo, priority]);
 
-  if (!src || hasError) {
+  if (!src) {
+    return null;
+  }
+
+  if (hasError) {
+    if (priority) {
+      return <div style={style} className={`${className} bg-umber`} />;
+    }
     return (
       <div
         style={style}
@@ -231,13 +248,18 @@ export function SlotMedia({ src, alt = "Mira Rénov", style, className = "" }) {
       alt={alt}
       referrerPolicy="no-referrer"
       style={style}
-      loading="lazy"
-      decoding="async"
+      loading={priority ? "eager" : "lazy"}
+      decoding={priority ? "sync" : "async"}
+      fetchPriority={priority ? "high" : undefined}
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
-      className={`${className} transition-opacity duration-500 ease-out ${
-        loaded ? "opacity-100" : "opacity-90"
-      }`}
+      className={
+        priority
+          ? className
+          : `${className} transition-opacity duration-500 ease-out ${
+              loaded ? "opacity-100" : "opacity-90"
+            }`
+      }
       onLoad={() => setLoaded(true)}
       onError={() => setHasError(true)}
     />

@@ -165,17 +165,28 @@ export default function Home() {
     address: "",
   });
 
-  const [slotImages, setSlotImages] = useState({
+  const SLOTS_CACHE_KEY = "mira_interieur_slots_v1";
+  const DEFAULT_SLOTS = {
     banner: null,
     introduction: null,
     finale: null,
-  });
-
-  const [slotCrops, setSlotCrops] = useState({
+  };
+  const DEFAULT_CROPS = {
     banner: { x: 50, y: 50, zoom: 1 },
     introduction: { x: 50, y: 50, zoom: 1 },
     finale: { x: 50, y: 50, zoom: 1 },
+  };
+
+  const [cachedSlots] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SLOTS_CACHE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return null;
   });
+
+  const [slotImages, setSlotImages] = useState(() => cachedSlots?.images || DEFAULT_SLOTS);
+  const [slotCrops, setSlotCrops] = useState(() => cachedSlots?.crops || DEFAULT_CROPS);
 
   const [facades, setFacades] = useState([]);
   const [facadesLoading, setFacadesLoading] = useState(true);
@@ -246,8 +257,20 @@ export default function Home() {
           };
         });
 
-        setSlotImages((prev) => ({ ...prev, ...nextImages }));
-        setSlotCrops((prev) => ({ ...prev, ...nextCrops }));
+        const mergedImages = { ...DEFAULT_SLOTS, ...nextImages };
+        const mergedCrops = { ...DEFAULT_CROPS, ...nextCrops };
+        setSlotImages((prev) =>
+          JSON.stringify(prev) === JSON.stringify(mergedImages) ? prev : mergedImages
+        );
+        setSlotCrops((prev) =>
+          JSON.stringify(prev) === JSON.stringify(mergedCrops) ? prev : mergedCrops
+        );
+        try {
+          localStorage.setItem(
+            SLOTS_CACHE_KEY,
+            JSON.stringify({ images: mergedImages, crops: mergedCrops })
+          );
+        } catch {}
       })
       .catch(() => {});
     return () => {
@@ -383,6 +406,7 @@ export default function Home() {
             alt="Intérieur rénové par Mira Rénov"
             style={getCropStyle(slotCrops.banner)}
             className="h-full w-full object-cover"
+            priority
           />
 
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-umber/90 via-umber/60 to-umber/18" />
