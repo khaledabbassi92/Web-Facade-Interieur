@@ -61,8 +61,13 @@ const SERVICES = [
     icon: Building2,
     tag: "Diagnostic & pose",
     title: "Isolation des murs",
-    text: "Nous vérifions l'état de chaque paroi, son exposition et son taux d'humidité avant de choisir l'isolant et la technique de pose les plus adaptés.",
-    highlights: ["Relevé technique sur place", "Matériaux adaptés au support", "Surfaces prêtes à finir"],
+    idealFor: "Murs froids au toucher, pièces exposées nord ou traces d'humidité.",
+    text: "Avant de poser quoi que ce soit, nous vérifions l'état de chaque paroi, son exposition et son taux d'humidité. Vous obtenez une solution durable, choisie pour votre support réel.",
+    highlights: [
+      "Relevé technique sur place avant chiffrage",
+      "Isolant adapté au mur et à son humidité",
+      "Préparation propre, prête pour la finition",
+    ],
   },
   {
     id: "isolation-thermique",
@@ -70,8 +75,13 @@ const SERVICES = [
     icon: Layers3,
     tag: "Performance thermique",
     title: "Isolation thermique (ITI)",
-    text: "Une isolation dimensionnée pour réduire vos pertes de chaleur, stabiliser la température des pièces et valoriser votre patrimoine sur le long terme.",
-    highlights: ["Pertes thermiques réduites", "Ponts thermiques traités", "Épaisseurs adaptées au lieu"],
+    idealFor: "Réduire les déperditions de chaleur et stabiliser la température intérieure.",
+    text: "Une isolation intérieure correctement dimensionnée limite les pertes d'énergie hiver comme été, améliore le confort acoustique et préserve la valeur de votre logement.",
+    highlights: [
+      "Traitement soigné des ponts thermiques",
+      "Épaisseurs adaptées à la surface de vos pièces",
+      "Confort thermique et acoustique renforcé",
+    ],
   },
   {
     id: "enduits-finitions",
@@ -79,8 +89,13 @@ const SERVICES = [
     icon: Hammer,
     tag: "Finitions soignées",
     title: "Doublages & finitions",
-    text: "Pose rigoureuse d'équerre, alignements propres, bandes et enduits réguliers : chaque surface est livrée plane, nette et prête pour la mise en peinture.",
-    highlights: ["Ossature ou pose collée", "Joints et enduits réguliers", "Angles nets et durables"],
+    idealFor: "Rénover des murs irréguliers avant la pose de peinture ou revêtement.",
+    text: "Doublages montés d'équerre, bandes posées avec régularité et enduits lissés : nous livrons des murs droits, nets et prêts à être peints directement.",
+    highlights: [
+      "Pose sur ossature métallique ou collée",
+      "Joints, bandes et enduits réguliers",
+      "Angles droits et finitions prêtes à peindre",
+    ],
   },
   {
     id: "reparation-supports",
@@ -88,8 +103,13 @@ const SERVICES = [
     icon: Wrench,
     tag: "Plafonds & combles",
     title: "Plafonds & rampants",
-    text: "Traitement précis des zones hautes et des combles pour limiter les déperditions par la toiture et optimiser votre confort été comme hiver.",
-    highlights: ["Plafonds isolants", "Rampants sous toiture", "Intégration des réseaux"],
+    idealFor: "Limiter la chaleur perdue par le haut et gagner en confort sous toiture.",
+    text: "Nous isolons les plafonds et rampants avec précision afin de bloquer les pertes de chaleur vers la toiture tout en dissimulant proprement les gaines techniques.",
+    highlights: [
+      "Plafonds isolants droits et durables",
+      "Rampants sous toiture ajustés avec soin",
+      "Passage discret des gaines et câbles",
+    ],
   },
 ];
 
@@ -152,6 +172,7 @@ function Eyebrow({ children, light = false }) {
 
 export default function Home() {
   const [openFaq, setOpenFaq] = useState(0);
+  const [activeServiceIdx, setActiveServiceIdx] = useState(0);
   const [selectedProject, setSelectedProject] = useState(null);
   const [hiddenTextCards, setHiddenTextCards] = useState({});
   const [currentCertIndex, setCurrentCertIndex] = useState(0);
@@ -386,6 +407,7 @@ export default function Home() {
 
   const certificats = [certificat1, certificat2];
   const currentCert = certificats[currentCertIndex] || certificat1;
+  const activeService = SERVICES[activeServiceIdx] || SERVICES[0];
 
   const toggleCardText = (index, e) => {
     if (e) e.stopPropagation();
@@ -662,7 +684,7 @@ export default function Home() {
       </section>
 
       {/* ======================================================
-          4. SERVICES — Decoupled 2×2 Architectural Grid
+          4. SERVICES — Interactive Cards + Practical Detail Panel
       ====================================================== */}
       <section id="services" className="border-y border-rule bg-ivory-soft px-5 py-20 sm:px-8 sm:py-24 lg:px-12 lg:py-28">
         <div className="mx-auto max-w-[1380px]">
@@ -670,7 +692,7 @@ export default function Home() {
             <div>
               <Eyebrow>Nos savoir-faire</Eyebrow>
               <h2 className="mt-3 font-display text-3xl font-bold leading-[1.08] tracking-[-0.025em] text-umber sm:text-5xl">
-                Un savoir-faire maîtrisé, une finition irréprochable.
+                Sélectionnez un poste pour voir notre approche.
               </h2>
             </div>
 
@@ -683,76 +705,154 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-px overflow-hidden rounded-sm border border-rule bg-rule shadow-card md:grid-cols-2">
+          {/* 4 Clickable Selector Cards */}
+          <div
+            className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            role="tablist"
+            aria-label="Nos prestations"
+          >
             {SERVICES.map((service, index) => {
               const Icon = service.icon;
+              const isSelected = activeServiceIdx === index;
               return (
-                <Reveal
+                <button
                   key={service.id}
-                  delay={index * 0.04}
-                  className="flex h-full flex-col justify-between bg-white p-7 transition-colors hover:bg-cream/30 sm:p-9"
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveServiceIdx(index)}
+                  className={`group relative flex h-full flex-col justify-between overflow-hidden rounded-sm border p-5 text-left transition-all duration-200 cursor-pointer sm:p-6 ${
+                    isSelected
+                      ? "border-umber bg-umber text-white shadow-card"
+                      : "border-rule bg-white text-umber hover:border-gold-border hover:bg-cream/35"
+                  }`}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-rule bg-ivory-soft text-gold">
-                          <Icon size={18} strokeWidth={1.7} />
-                        </span>
-                        <span className="font-mono text-xs font-medium tracking-[0.06em] text-stone-light">
-                          {service.num} · {service.tag}
-                        </span>
-                      </div>
-                    </div>
+                  <span
+                    className={`absolute inset-x-0 bottom-0 h-[3px] transition-opacity duration-200 ${
+                      isSelected ? "bg-gold-bright opacity-100" : "bg-gold-border opacity-0 group-hover:opacity-60"
+                    }`}
+                    aria-hidden="true"
+                  />
 
-                    <h3 className="mt-6 font-display text-2xl font-bold tracking-[-0.02em] text-umber sm:text-[26px]">
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border transition-colors ${
+                        isSelected
+                          ? "border-white/15 bg-white/10 text-gold-bright"
+                          : "border-rule bg-ivory-soft text-gold group-hover:border-gold-border"
+                      }`}
+                    >
+                      <Icon size={17} strokeWidth={1.7} />
+                    </span>
+                    <span
+                      className={`font-mono text-xs tabular-nums ${
+                        isSelected ? "font-semibold text-gold-bright" : "text-stone-light"
+                      }`}
+                    >
+                      {service.num}
+                    </span>
+                  </div>
+
+                  <div className="mt-5">
+                    <p
+                      className={`text-[11px] uppercase tracking-[0.12em] ${
+                        isSelected ? "text-white/65" : "text-stone"
+                      }`}
+                    >
+                      {service.tag}
+                    </p>
+                    <h3
+                      className={`mt-1 font-display text-lg font-bold leading-snug sm:text-xl ${
+                        isSelected ? "text-white" : "text-umber"
+                      }`}
+                    >
                       {service.title}
                     </h3>
-                    <p className="mt-3 text-[15px] leading-relaxed text-taupe">
-                      {service.text}
-                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
-                    <ul className="mt-6 grid gap-2.5 border-t border-rule pt-5 sm:grid-cols-3">
-                      {service.highlights.map((item) => (
-                        <li key={item} className="flex items-start gap-2 text-xs font-medium text-umber">
-                          <Check size={14} strokeWidth={2.2} className="mt-0.5 shrink-0 text-gold" />
+          {/* Decoupled Full-Width Practical Detail Panel */}
+          <div className="mt-4 overflow-hidden rounded-sm border border-rule bg-white shadow-card">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeService.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="grid lg:grid-cols-12"
+              >
+                {/* Left: Clear Explanation + Actions */}
+                <div className="flex flex-col justify-between p-7 sm:p-9 lg:col-span-7 lg:p-10">
+                  <div>
+                    <p className="font-mono text-xs font-medium tracking-[0.06em] text-gold">
+                      {activeService.num} · {activeService.tag}
+                    </p>
+                    <h3 className="mt-2.5 font-display text-2xl font-bold tracking-[-0.02em] text-umber sm:text-3xl">
+                      {activeService.title}
+                    </h3>
+                    <p className="mt-3.5 max-w-2xl text-[15px] leading-relaxed text-taupe">
+                      {activeService.text}
+                    </p>
+                  </div>
+
+                  <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-rule pt-6">
+                    <Link
+                      to="/contact#coordonnees"
+                      className="inline-flex h-11 items-center gap-2 rounded-sm bg-umber px-5 text-sm font-semibold text-ivory transition-colors hover:bg-gold-bright hover:text-umber"
+                    >
+                      <span>Demander un devis</span>
+                      <ArrowUpRight size={15} />
+                    </Link>
+                    <Link
+                      to={`/services#${activeService.id}`}
+                      className="group inline-flex items-center gap-2 px-1 text-sm font-semibold text-umber transition-colors hover:text-gold"
+                    >
+                      <span>Voir le détail technique</span>
+                      <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Right: Concrete Deliverables + Practical Use Case */}
+                <div className="flex flex-col justify-between border-t border-rule bg-ivory-soft/75 p-7 sm:p-9 lg:col-span-5 lg:border-l lg:border-t-0 lg:p-10">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
+                      Ce qui est inclus
+                    </p>
+                    <ul className="mt-4 divide-y divide-rule border-y border-rule">
+                      {activeService.highlights.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-start gap-3 py-3 text-sm font-medium text-umber"
+                        >
+                          <Check size={15} strokeWidth={2.3} className="mt-0.5 shrink-0 text-gold" />
                           <span>{item}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="mt-7 flex items-center justify-between border-t border-rule pt-4">
-                    <Link
-                      to={`/services#${service.id}`}
-                      className="group inline-flex items-center gap-2 text-sm font-semibold text-umber transition-colors hover:text-gold"
-                    >
-                      <span>Voir le détail technique</span>
-                      <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-                    </Link>
+                  <div className="mt-6 rounded-sm border border-rule bg-white px-4 py-3.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">
+                      Idéal quand
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-taupe">
+                      {activeService.idealFor}
+                    </p>
                   </div>
-                </Reveal>
-              );
-            })}
-          </div>
-
-          <div className="mt-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <p className="flex items-center gap-2 text-sm text-stone">
-              <ShieldCheck size={16} className="shrink-0 text-gold" />
-              <span>Visite technique sur place, devis écrit détaillé et travaux couverts par la garantie décennale.</span>
-            </p>
-            <Link
-              to="/contact#coordonnees"
-              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-sm bg-umber px-5 text-sm font-semibold text-ivory transition-colors hover:bg-gold-bright hover:text-umber"
-            >
-              <span>Demander un devis</span>
-              <ArrowUpRight size={15} />
-            </Link>
+                </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </section>
 
       {/* ======================================================
-          4B. INTRODUCTION SHOWCASE — Standalone Photo Feature
+          4B. INTRODUCTION SHOWCASE — Standalone Trust Feature
       ====================================================== */}
       <section className="bg-ivory px-5 py-20 sm:px-8 sm:py-24 lg:px-12 lg:py-28">
         <div className="mx-auto grid max-w-[1380px] items-center gap-10 lg:grid-cols-12 lg:gap-14">
@@ -766,52 +866,78 @@ export default function Home() {
                   className="h-full w-full object-cover"
                 />
               </div>
-              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule bg-ivory-soft px-5 py-3.5 sm:px-6">
-                <span className="flex items-center gap-2.5 text-xs font-medium text-umber">
-                  <span className="h-1.5 w-1.5 shrink-0 bg-gold-bright" aria-hidden="true" />
-                  <span>Intervention réalisée et contrôlée par Mira Rénovation Intérieure</span>
-                </span>
-                <span className="font-mono text-[11px] text-stone-light">
-                  Île-de-France
-                </span>
+              <figcaption className="grid grid-cols-2 divide-x divide-rule border-t border-rule bg-ivory-soft sm:grid-cols-3">
+                <div className="px-4 py-3.5 sm:px-5">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone">
+                    Entreprise
+                  </p>
+                  <p className="mt-0.5 truncate text-xs font-semibold text-umber">
+                    Mira Rénovation Intérieure
+                  </p>
+                </div>
+                <div className="px-4 py-3.5 sm:px-5">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone">
+                    Interlocuteur
+                  </p>
+                  <p className="mt-0.5 truncate text-xs font-semibold text-umber">
+                    {EXPERT_NAME}
+                  </p>
+                </div>
+                <div className="col-span-2 border-t border-rule px-4 py-3.5 sm:col-span-1 sm:border-t-0 sm:px-5">
+                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone">
+                    Intervention
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-umber">
+                    Île-de-France · {experienceYears} ans
+                  </p>
+                </div>
               </figcaption>
             </figure>
           </Reveal>
 
           <Reveal delay={0.08} className="lg:col-span-5">
-            <Eyebrow>Engagement terrain</Eyebrow>
+            <Eyebrow>Sur le terrain</Eyebrow>
             <h2 className="mt-3 font-display text-3xl font-bold leading-[1.1] tracking-[-0.025em] text-umber sm:text-4xl">
-              Une exigence visible jusque dans les finitions.
+              Des engagements concrets avant le premier coup de main.
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-taupe">
-              Chaque chantier est préparé avec méthode : vérification des supports, choix de matériaux durables et protection complète des accès jusqu&rsquo;à la réception finale.
+              Pour que vous sachiez exactement à quoi vous attendre, chaque intervention suit les mêmes règles de clarté, de protection et de suivi.
             </p>
 
-            <dl className="mt-8 grid grid-cols-2 gap-6 border-y border-rule py-5">
-              <div>
-                <dt className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone">
-                  Responsable chantier
-                </dt>
-                <dd className="mt-1 font-display text-lg font-semibold text-umber">
-                  {EXPERT_NAME}
-                </dd>
-              </div>
-              <div className="border-l border-rule pl-6">
-                <dt className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone">
-                  Expérience
-                </dt>
-                <dd className="mt-1 font-display text-lg font-semibold tabular-nums text-umber">
-                  {experienceYears} ans terrain
-                </dd>
-              </div>
-            </dl>
+            <ul className="mt-7 divide-y divide-rule border-y border-rule">
+              {[
+                {
+                  icon: CheckCircle2,
+                  title: "Devis écrit avant démarrage",
+                  text: "Matériaux, épaisseurs et délais indiqués poste par poste.",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: "Protection et propreté",
+                  text: "Sols et accès protégés, chantier rangé en fin de journée.",
+                },
+                {
+                  icon: BadgeCheck,
+                  title: "Garantie décennale vérifiable",
+                  text: "Attestations d'assurance disponibles avant toute intervention.",
+                },
+              ].map(({ icon: Icon, title, text }) => (
+                <li key={title} className="flex items-start gap-3.5 py-4">
+                  <Icon size={17} strokeWidth={1.8} className="mt-0.5 shrink-0 text-gold" />
+                  <div>
+                    <p className="font-display text-sm font-semibold text-umber">{title}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-stone">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
             <div className="mt-7 flex flex-wrap items-center gap-5">
               <Link
-                to="/realisations"
+                to="/informations"
                 className="group inline-flex items-center gap-2 border-b border-umber pb-1 text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
               >
-                <span>Voir nos réalisations</span>
+                <span>Consulter nos garanties</span>
                 <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
               </Link>
               <Link
