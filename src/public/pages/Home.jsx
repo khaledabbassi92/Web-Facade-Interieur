@@ -867,6 +867,21 @@ export default function Home() {
                   style={getCropStyle(slotCrops.introduction)}
                   className="h-full w-full object-cover"
                 />
+                <div
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-umber/82 via-umber/25 to-transparent"
+                  aria-hidden="true"
+                />
+                <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
+                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-gold-bright">
+                    Qualité &amp; suivi
+                  </p>
+                  <p className="mt-1 font-display text-xl font-bold leading-snug tracking-[-0.015em] text-white sm:text-2xl">
+                    Des finitions soignées, pensées pour durer.
+                  </p>
+                  <p className="mt-1 max-w-md text-xs leading-relaxed text-white/80 sm:text-sm">
+                    Travail propre et matériaux adaptés à chaque chantier.
+                  </p>
+                </div>
               </div>
             </figure>
           </Reveal>
