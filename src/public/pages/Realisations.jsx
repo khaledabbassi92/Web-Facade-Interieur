@@ -180,7 +180,7 @@ export default function Realisations() {
           )}
 
           {!loading && !error && visibleProjects.length > 0 && viewMode === "grid" && (
-            <div className="grid gap-6 md:grid-cols-12 lg:gap-8">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
               {visibleProjects.map((project, index) => {
                 const image = project.cover || project.file || project.url;
                 const video = isVideoUrl(image);
@@ -189,16 +189,11 @@ export default function Realisations() {
                 const hasContent = Boolean(titleText || descText);
                 const isTextHidden = Boolean(hiddenTextCards[index]);
 
-                // Alternating asymmetric editorial spans (7/5, 5/7)
-                const rowPos = index % 4;
-                const colSpan =
-                  rowPos === 0 || rowPos === 3 ? "md:col-span-7" : "md:col-span-5";
-
                 return (
                   <article
                     key={project.id || index}
                     onClick={() => setSelected(project)}
-                    className={`${colSpan} group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-sm border border-rule bg-sand`}
+                    className="group relative aspect-[16/10] cursor-pointer overflow-hidden rounded-sm border border-rule bg-sand"
                   >
                     <SlotMedia
                       src={image}
@@ -209,8 +204,8 @@ export default function Realisations() {
 
                     <div
                       className={`pointer-events-none absolute inset-0 bg-gradient-to-t from-umber/80 via-umber/15 to-transparent transition-opacity duration-200 ${
-                        isTextHidden
-                          ? "opacity-15 group-hover:opacity-35"
+                        !hasContent || isTextHidden
+                          ? "opacity-0 group-hover:opacity-30"
                           : "opacity-65 group-hover:opacity-85"
                       }`}
                     />
@@ -256,21 +251,6 @@ export default function Realisations() {
                             </motion.div>
                           )}
                         </AnimatePresence>
-                        {!hasContent && (
-                          <div className="flex items-center gap-2 text-xs text-ivory/85">
-                            <span className="font-mono tabular-nums">
-                              Projet {String(project.index).padStart(2, "0")}
-                            </span>
-                            {project.subimages?.length > 1 && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="tabular-nums">
-                                  {project.subimages.length} médias
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        )}
                       </div>
 
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-ivory/30 bg-umber/45 text-ivory transition-colors group-hover:border-gold-bright group-hover:bg-gold">
@@ -307,9 +287,11 @@ export default function Realisations() {
                       </div>
                     </div>
                     <div className="col-span-5 sm:col-span-6">
-                      <h2 className="font-display text-xl text-umber group-hover:text-gold sm:text-2xl">
-                        {project.title || `Réalisation ${String(project.index).padStart(2, "0")}`}
-                      </h2>
+                      {project.title ? (
+                        <h2 className="font-display text-xl text-umber group-hover:text-gold sm:text-2xl">
+                          {project.title}
+                        </h2>
+                      ) : null}
                       {project.description && (
                         <p className="mt-1 line-clamp-1 text-xs text-stone">{project.description}</p>
                       )}

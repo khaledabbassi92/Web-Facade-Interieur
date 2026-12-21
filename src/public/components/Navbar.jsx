@@ -118,7 +118,7 @@ export default function Navbar() {
               MIRA
             </span>
             <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
-              Rénovation Extérieure
+              Rénovation Intérieure
             </span>
           </span>
         </Link>

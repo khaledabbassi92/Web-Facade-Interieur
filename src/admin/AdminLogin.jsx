@@ -82,7 +82,7 @@ export default function AdminLogin({ onLoginSuccess }) {
               MIRA
             </span>
             <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-gold-bright">
-              Rénovation Extérieure
+              Rénovation Intérieure
             </span>
           </Link>
           <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-ivory/50">
@@ -122,7 +122,7 @@ export default function AdminLogin({ onLoginSuccess }) {
             <span>Retour au site</span>
           </Link>
           <span className="lg:hidden font-display text-xl font-medium tracking-[0.08em] text-umber">
-            MIRA <span className="text-[10px] font-sans uppercase tracking-[0.14em] text-gold">Rénovation Extérieure</span>
+            MIRA <span className="text-[10px] font-sans uppercase tracking-[0.14em] text-gold">Rénovation Intérieure</span>
           </span>
         </div>
 
@@ -229,13 +229,13 @@ export default function AdminLogin({ onLoginSuccess }) {
 
             <div className="mt-6 pt-5 border-t border-rule flex items-center gap-2 text-xs text-stone">
               <ShieldCheck size={14} className="text-gold shrink-0" />
-              <span>Accès réservé à l'administration Mira Rénovation Extérieure</span>
+              <span>Accès réservé à l'administration Mira Rénovation Intérieure</span>
             </div>
           </div>
         </div>
 
         <p className="text-[11px] text-stone-light text-center lg:text-left">
-          © {new Date().getFullYear()} Mira Rénovation Extérieure · Console de gestion
+          © {new Date().getFullYear()} Mira Rénovation Intérieure · Console de gestion
         </p>
       </main>
     </div>

@@ -78,7 +78,7 @@ export default function Footer() {
                 MIRA
               </span>
               <span className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-bright">
-                Rénovation Extérieure
+                Rénovation Intérieure
               </span>
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-7 text-ivory/70">
@@ -168,7 +168,7 @@ export default function Footer() {
         {/* Bottom Legal Bar */}
         <div className="flex flex-col gap-3 border-t border-ivory/12 py-6 text-xs text-ivory/50 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>© 2026 Mira Rénovation Extérieure</span>
+            <span>© 2026 Mira Rénovation Intérieure</span>
             <span aria-hidden="true">·</span>
             <span>RCS Créteil 928 791 672</span>
           </div>

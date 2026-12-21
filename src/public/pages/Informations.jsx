@@ -24,7 +24,7 @@ const PILLARS = [
 ];
 
 const REGULATORY_ROWS = [
-  { label: "Raison sociale", value: "Mira Rénovation Extérieure (SAS)" },
+  { label: "Raison sociale", value: "Mira Rénovation Intérieure (SAS)" },
   { label: "Activité", value: "Isolation, doublage et travaux de rénovation" },
   { label: "Immatriculation", value: "RCS Créteil 928 791 672" },
   { label: "Zone d'intervention", value: "Île-de-France et départements limitrophes" },
@@ -55,7 +55,7 @@ export default function Informations() {
         <div className="mx-auto grid max-w-[1380px] gap-12 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
             <p className="text-xs font-medium tracking-[0.08em] text-gold">
-              À propos de Mira Rénovation Extérieure
+              À propos de Mira Rénovation Intérieure
             </p>
             <h1 className="mt-4 font-display text-[clamp(2.5rem,5.2vw,4.8rem)] font-normal leading-[1.03] tracking-[-0.02em] text-umber">
               Des engagements précis,{" "}

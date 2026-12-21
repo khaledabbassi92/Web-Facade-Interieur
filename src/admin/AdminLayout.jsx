@@ -143,7 +143,7 @@ export default function AdminLayout() {
                   MIRA
                 </div>
                 <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-gold-bright/90 truncate">
-                  Rénovation Extérieure
+                  Rénovation Intérieure
                 </div>
               </div>
             )}
@@ -263,7 +263,7 @@ export default function AdminLayout() {
                     MIRA
                   </div>
                   <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-gold-bright/90">
-                    Rénovation Extérieure
+                    Rénovation Intérieure
                   </div>
                 </div>
               </button>
@@ -370,7 +370,7 @@ export default function AdminLayout() {
                   <div className="text-xs font-semibold text-umber max-w-[140px] truncate">
                     {adminName}
                   </div>
-                  <div className="text-[10px] text-stone">Mira Rénovation Extérieure</div>
+                  <div className="text-[10px] text-stone">Mira Rénovation Intérieure</div>
                 </div>
                 <ChevronDown size={14} className="hidden sm:block text-stone" />
               </button>
