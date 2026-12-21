@@ -503,17 +503,19 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-4 text-xs">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium text-white truncate">{EXPERT_NAME}</p>
-                    <p className="text-white/55">Interlocuteur unique</p>
+                    <p className="font-display text-base font-semibold leading-snug text-white sm:text-[17px]">
+                      {EXPERT_NAME}
+                    </p>
+                    <p className="text-xs text-white/60">Interlocuteur unique</p>
                   </div>
                   {companyInfo.phone && phoneHref && (
                     <a
                       href={phoneHref}
-                      className="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-gold-bright hover:text-white transition-colors"
+                      className="inline-flex shrink-0 items-center gap-1.5 font-mono text-sm font-semibold tabular-nums text-gold-bright transition-colors hover:text-white"
                     >
-                      <Phone size={12} />
+                      <Phone size={14} strokeWidth={2} />
                       <span>{companyInfo.phone}</span>
                     </a>
                   )}
@@ -866,32 +868,6 @@ export default function Home() {
                   className="h-full w-full object-cover"
                 />
               </div>
-              <figcaption className="grid grid-cols-2 divide-x divide-rule border-t border-rule bg-ivory-soft sm:grid-cols-3">
-                <div className="px-4 py-3.5 sm:px-5">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone">
-                    Entreprise
-                  </p>
-                  <p className="mt-0.5 truncate text-xs font-semibold text-umber">
-                    Mira Rénovation Intérieure
-                  </p>
-                </div>
-                <div className="px-4 py-3.5 sm:px-5">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone">
-                    Interlocuteur
-                  </p>
-                  <p className="mt-0.5 truncate text-xs font-semibold text-umber">
-                    {EXPERT_NAME}
-                  </p>
-                </div>
-                <div className="col-span-2 border-t border-rule px-4 py-3.5 sm:col-span-1 sm:border-t-0 sm:px-5">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-stone">
-                    Intervention
-                  </p>
-                  <p className="mt-0.5 text-xs font-semibold text-umber">
-                    Île-de-France · {experienceYears} ans
-                  </p>
-                </div>
-              </figcaption>
             </figure>
           </Reveal>
 
