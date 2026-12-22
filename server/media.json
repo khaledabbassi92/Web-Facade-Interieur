@@ -11,27 +11,72 @@
       "offsetY": 3.9344
     },
     "introduction": {
-      "file": "1797814814172-3f7a254589ad05e3.jpg",
-      "x": 50,
-      "y": 71.3115,
-      "width": 100,
-      "height": 28.125,
-      "zoom": 1,
-      "offsetX": 0,
-      "offsetY": -21.3115
+      "file": "1797825327273-9b5f66eecc22cb69.jpg",
+      "x": 49.4171,
+      "y": 74.918,
+      "width": 96.8124,
+      "height": 27.2285,
+      "zoom": 1.0329,
+      "offsetX": 0.6021,
+      "offsetY": -25.7384
     },
     "finale": {
-      "file": "1797814423910-611026c64446bf44.jpg",
-      "x": 50,
-      "y": 81.25,
-      "width": 100,
-      "height": 37.5,
-      "zoom": 1,
-      "offsetX": 0,
-      "offsetY": -31.25
+      "file": "1797814423914-d97041df3af515bf.jpg",
+      "x": 44.7541,
+      "y": 60.8197,
+      "width": 70,
+      "height": 26.25,
+      "zoom": 1.4286,
+      "offsetX": 7.4941,
+      "offsetY": -15.4567
     },
     "gallery": {
-      "facades": []
+      "facades": [
+        {
+          "file": "1797814423910-611026c64446bf44.jpg",
+          "title": "",
+          "description": "",
+          "index": 1,
+          "x": 50,
+          "y": 44.0984,
+          "width": 100,
+          "height": 56.25,
+          "zoom": 1,
+          "offsetX": 0,
+          "offsetY": 5.9016,
+          "subimages": []
+        },
+        {
+          "file": "1797814423887-ea10bee750a32896.jpg",
+          "title": "",
+          "description": "",
+          "index": 2,
+          "x": 56.5534,
+          "y": 37.5403,
+          "width": 77.2818,
+          "height": 43.5,
+          "zoom": 1.294,
+          "offsetX": -8.4799,
+          "offsetY": 16.1224,
+          "subimages": [
+            "1797814423921-8f5df1f249905a82.jpg"
+          ]
+        },
+        {
+          "file": "1797825327273-9b5f66eecc22cb69.jpg",
+          "title": "",
+          "description": "",
+          "index": 3,
+          "x": 50,
+          "y": 63.7705,
+          "width": 100,
+          "height": 42.1875,
+          "zoom": 1,
+          "offsetX": 0,
+          "offsetY": -13.7705,
+          "subimages": []
+        }
+      ]
     }
   }
 }

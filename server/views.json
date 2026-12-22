@@ -1,11 +1,12 @@
 {
-  "today": 3,
-  "yesterday": 2,
-  "last30Days": 5,
-  "overall": 3427,
+  "today": 1,
+  "yesterday": 3,
+  "last30Days": 6,
+  "overall": 3428,
   "history": {
     "2026-12-20": 2,
-    "2026-12-21": 3
+    "2026-12-21": 3,
+    "2026-12-22": 1
   },
-  "lastProcessedDate": "2026-12-21"
+  "lastProcessedDate": "2026-12-22"
 }
