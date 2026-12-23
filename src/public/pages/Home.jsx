@@ -88,7 +88,7 @@ const SERVICES = [
     num: "03",
     icon: Hammer,
     tag: "Finitions soignées",
-    title: "Doublages & finitions",
+    title: "Plâtrerie & Finitions",
     idealFor: "Rénover des murs irréguliers avant la pose de peinture ou revêtement.",
     text: "Doublages montés d'équerre, bandes posées avec régularité et enduits lissés : nous livrons des murs droits, nets et prêts à être peints directement.",
     highlights: [
