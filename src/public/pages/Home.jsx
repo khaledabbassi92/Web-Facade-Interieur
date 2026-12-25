@@ -441,16 +441,31 @@ export default function Home() {
             >
               <Eyebrow light>Mira Rénovation Intérieure · Île-de-France</Eyebrow>
 
-              <h1 className="mt-5 font-display text-[clamp(2.4rem,5.5vw,4.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-white">
-                Des travaux fiables,{" "}
-                <span className="text-gold-bright">livrés selon nos engagements.</span>
+              <h1 className="mt-5 font-display text-[clamp(2.35rem,5.2vw,4.5rem)] font-bold leading-[1.03] tracking-[-0.03em] text-white">
+                Isolation &amp; plâtrerie,
+                <span className="mt-1 block text-gold-bright">
+                  posées dans les règles de l&rsquo;art.
+                </span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-white/85 sm:text-[17px]">
-                Isolation thermique, doublages et finitions soignées : visite technique gratuite, devis détaillé poste par poste et un seul interlocuteur jusqu&rsquo;à la réception.
+                Murs isolés, cloisons droites et surfaces prêtes à peindre. Chaque projet démarre par une visite technique sur place et un devis clair, poste par poste.
               </p>
 
-              <div className="mt-9 flex flex-wrap items-center gap-4">
+              <ul className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-white/90 sm:text-[13px]">
+                {[
+                  "Visite & devis gratuits",
+                  "Garantie décennale",
+                  "Chantier protégé & suivi",
+                ].map((item) => (
+                  <li key={item} className="inline-flex items-center gap-2">
+                    <Check size={14} strokeWidth={2.5} className="shrink-0 text-gold-bright" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <Link
                   to="/contact#coordonnees"
                   className="group inline-flex h-12 items-center gap-2.5 rounded-sm bg-gold-bright px-6 text-sm font-semibold text-umber transition-colors hover:bg-white whitespace-nowrap"
@@ -465,9 +480,9 @@ export default function Home() {
 
                 <Link
                   to="/realisations"
-                  className="group inline-flex h-12 items-center gap-2 border-b border-white/55 px-1 text-sm font-medium text-white transition-colors hover:border-gold-bright hover:text-gold-bright whitespace-nowrap"
+                  className="group inline-flex h-12 items-center gap-2.5 rounded-sm border border-white/30 bg-white/[0.06] px-5 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:border-gold-bright hover:text-gold-bright whitespace-nowrap"
                 >
-                  <span>Découvrir nos réalisations</span>
+                  <span>Voir nos réalisations</span>
                   <ArrowRight
                     size={15}
                     className="transition-transform group-hover:translate-x-1"
