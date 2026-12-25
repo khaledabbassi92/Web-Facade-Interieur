@@ -416,21 +416,6 @@ export default function Home() {
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
-      {/* Slim Experience Announcement Line */}
-      <div className="border-b border-white/10 bg-umber-soft px-4 py-2 text-center text-[11px] font-medium tracking-[0.06em] text-white/85 sm:text-xs">
-        <span className="inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-          <span className="h-1.5 w-1.5 shrink-0 bg-gold-bright" aria-hidden="true" />
-          <span>
-            <span className="font-semibold tabular-nums text-gold-bright">
-              {experienceYears} ans d&rsquo;expérience
-            </span>{" "}
-            en isolation, plâtrerie et rénovation intérieure
-          </span>
-          <span className="hidden text-white/30 sm:inline" aria-hidden="true">·</span>
-          <span className="text-white/70">Assurance décennale</span>
-        </span>
-      </div>
-
       {/* ======================================================
           1. FULL-BLEED TOP BANNER — Calm, Authoritative & Clear
       ====================================================== */}

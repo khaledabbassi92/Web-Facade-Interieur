@@ -12,12 +12,27 @@ const NAV_LINKS = [
   { label: "Contact", href: "/contact#coordonnees" },
 ];
 
+const EXPERIENCE_START_DATE = new Date(2020, 11, 11);
+
+function calculateExperience(startDate) {
+  const today = new Date();
+  let years = today.getFullYear() - startDate.getFullYear();
+  const anniversary = new Date(
+    today.getFullYear(),
+    startDate.getMonth(),
+    startDate.getDate()
+  );
+  if (today < anniversary) years -= 1;
+  return Math.max(0, years);
+}
+
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [phone, setPhone] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
+  const experienceYears = calculateExperience(EXPERIENCE_START_DATE);
 
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
@@ -27,7 +42,14 @@ export default function Navbar() {
   });
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled((prev) => {
+        if (y > 48) return true;
+        if (y < 12) return false;
+        return prev;
+      });
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -92,6 +114,30 @@ export default function Navbar() {
           : "border-b border-rule/80 bg-ivory"
       }`}
     >
+      {/* Top Announcement Bar — smoothly fades & collapses on scroll */}
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+          scrolled ? "grid-rows-[0fr] opacity-0 pointer-events-none" : "grid-rows-[1fr] opacity-100"
+        }`}
+        aria-hidden={scrolled}
+      >
+        <div className="overflow-hidden">
+          <div className="border-b border-white/10 bg-umber-soft px-4 py-1.5 text-center text-[11px] font-medium tracking-[0.05em] text-white/85 sm:text-xs">
+            <span className="inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+              <span className="h-1.5 w-1.5 shrink-0 bg-gold-bright" aria-hidden="true" />
+              <span>
+                <span className="font-semibold tabular-nums text-gold-bright">
+                  {experienceYears} ans d&rsquo;expérience
+                </span>{" "}
+                en isolation, plâtrerie et rénovation intérieure
+              </span>
+              <span className="hidden text-white/30 sm:inline" aria-hidden="true">·</span>
+              <span className="text-white/70">Assurance décennale</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Innovative scroll-linked architectural progress hairline */}
       <div className="relative h-[2.5px] w-full bg-cream" aria-hidden="true">
         <motion.div
