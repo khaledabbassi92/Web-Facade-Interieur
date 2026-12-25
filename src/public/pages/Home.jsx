@@ -56,59 +56,59 @@ function calculateExperience(startDate) {
 
 const SERVICES = [
   {
-    id: "isolation-murs-interieurs",
+    id: "isolation-murs-iti",
     num: "01",
-    icon: Building2,
-    tag: "Diagnostic & pose",
-    title: "Isolation des murs",
-    idealFor: "Murs froids au toucher, pièces exposées nord ou traces d'humidité.",
-    text: "Avant de poser quoi que ce soit, nous vérifions l'état de chaque paroi, son exposition et son taux d'humidité. Vous obtenez une solution durable, choisie pour votre support réel.",
-    highlights: [
-      "Relevé technique sur place avant chiffrage",
-      "Isolant adapté au mur et à son humidité",
-      "Préparation propre, prête pour la finition",
-    ],
-  },
-  {
-    id: "isolation-thermique",
-    num: "02",
     icon: Layers3,
-    tag: "Performance thermique",
-    title: "Isolation thermique (ITI)",
-    idealFor: "Réduire les déperditions de chaleur et stabiliser la température intérieure.",
-    text: "Une isolation intérieure correctement dimensionnée limite les pertes d'énergie hiver comme été, améliore le confort acoustique et préserve la valeur de votre logement.",
+    tag: "Thermique & acoustique",
+    title: "Isolation des murs (ITI)",
+    idealFor: "Murs froids, logements énergivores ou nuisances sonores depuis l'extérieur.",
+    text: "Contrôle d'humidité avant pose, choix d'isolant adapté au bâti (laine minérale, panneau performant ou doublage collé) et traitement continu des ponts thermiques et tableaux de fenêtres.",
     highlights: [
-      "Traitement soigné des ponts thermiques",
-      "Épaisseurs adaptées à la surface de vos pièces",
-      "Confort thermique et acoustique renforcé",
+      "Relevé d'humidité et diagnostic des murs",
+      "Pose d'isolant + membrane pare-vapeur",
+      "Traitement des angles et tableaux de fenêtres",
     ],
   },
   {
-    id: "enduits-finitions",
+    id: "platrerie-cloisons",
+    num: "02",
+    icon: Building2,
+    tag: "Aménagement intérieur",
+    title: "Plâtrerie & cloisons",
+    idealFor: "Créer une pièce, redistribuer les volumes ou rattraper des murs hors d'équerre.",
+    text: "Montage de cloisons acoustiques sur ossature métallique, doublage de murs irréguliers, création de caissons et passage propre des gaines électriques ou ventilation.",
+    highlights: [
+      "Cloisons de distribution avec isolation phonique",
+      "Redressement et doublage de murs anciens",
+      "Caissons techniques et passage discret des gaines",
+    ],
+  },
+  {
+    id: "plafonds-rampants",
     num: "03",
-    icon: Hammer,
-    tag: "Finitions soignées",
-    title: "Plâtrerie & Finitions",
-    idealFor: "Rénover des murs irréguliers avant la pose de peinture ou revêtement.",
-    text: "Doublages montés d'équerre, bandes posées avec régularité et enduits lissés : nous livrons des murs droits, nets et prêts à être peints directement.",
+    icon: Wrench,
+    tag: "Combles & toiture",
+    title: "Plafonds & rampants",
+    idealFor: "Réduire les pertes de chaleur par le haut ou aménager des espaces sous toiture.",
+    text: "Pose de plafonds suspendus sur suspentes et fourrures, isolation ajustée des rampants de combles, étanchéité à l'air et installation de trappes d'accès isolées.",
     highlights: [
-      "Pose sur ossature métallique ou collée",
-      "Joints, bandes et enduits réguliers",
-      "Angles droits et finitions prêtes à peindre",
+      "Plafonds suspendus droits (BA13 / acoustique)",
+      "Isolation continue des rampants sous toiture",
+      "Trappes d'accès isolées et réservation spots",
     ],
   },
   {
-    id: "reparation-supports",
+    id: "joints-enduits",
     num: "04",
-    icon: Wrench,
-    tag: "Plafonds & combles",
-    title: "Plafonds & rampants",
-    idealFor: "Limiter la chaleur perdue par le haut et gagner en confort sous toiture.",
-    text: "Nous isolons les plafonds et rampants avec précision afin de bloquer les pertes de chaleur vers la toiture tout en dissimulant proprement les gaines techniques.",
+    icon: Hammer,
+    tag: "Prêt à peindre",
+    title: "Bandes, joints & enduits",
+    idealFor: "Obtenir des murs lisses, nets et réguliers avant peinture ou pose de papier peint.",
+    text: "Réalisation soignée des bandes à joints (papier et armées sur angles sortants), ratissage complet des surfaces, rebouchage et ponçage contrôlé à la lumière rasante.",
     highlights: [
-      "Plafonds isolants droits et durables",
-      "Rampants sous toiture ajustés avec soin",
-      "Passage discret des gaines et câbles",
+      "Bandes papier et baguettes d'angles protégés",
+      "Enduit de ratissage pour une planéité nette",
+      "Ponçage fin, surfaces prêtes à mettre en peinture",
     ],
   },
 ];
@@ -416,6 +416,21 @@ export default function Home() {
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
+      {/* Slim Experience Announcement Line */}
+      <div className="border-b border-white/10 bg-umber-soft px-4 py-2 text-center text-[11px] font-medium tracking-[0.06em] text-white/85 sm:text-xs">
+        <span className="inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+          <span className="h-1.5 w-1.5 shrink-0 bg-gold-bright" aria-hidden="true" />
+          <span>
+            <span className="font-semibold tabular-nums text-gold-bright">
+              {experienceYears} ans d&rsquo;expérience
+            </span>{" "}
+            en isolation, plâtrerie et rénovation intérieure
+          </span>
+          <span className="hidden text-white/30 sm:inline" aria-hidden="true">·</span>
+          <span className="text-white/70">Assurance décennale</span>
+        </span>
+      </div>
+
       {/* ======================================================
           1. FULL-BLEED TOP BANNER — Calm, Authoritative & Clear
       ====================================================== */}
@@ -476,49 +491,62 @@ export default function Home() {
               </div>
             </motion.div>
 
-            {/* Refined Architectural Signature Plate */}
+            {/* Direct Contact & Guarantees Card */}
             <motion.aside
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
               className="lg:col-span-4"
             >
-              <div className="rounded-sm border border-white/15 bg-umber/75 p-6 text-white backdrop-blur-md">
-                <div className="grid grid-cols-2 gap-6 border-b border-white/12 pb-5">
-                  <div>
-                    <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/55">
-                      Expérience
-                    </p>
-                    <p className="mt-1.5 font-display text-3xl font-semibold tabular-nums text-gold-bright">
-                      {experienceYears} ans
-                    </p>
-                  </div>
-                  <div className="border-l border-white/12 pl-6">
-                    <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/55">
-                      Couverture
-                    </p>
-                    <p className="mt-1.5 font-display text-2xl font-semibold text-white">
-                      Décennale
-                    </p>
-                  </div>
+              <div className="overflow-hidden rounded-sm border border-white/15 bg-umber/80 text-white backdrop-blur-md">
+                <div className="flex items-center justify-between border-b border-white/12 bg-white/[0.04] px-6 py-3">
+                  <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-gold-bright">
+                    Contact direct
+                  </span>
+                  <span className="text-[11px] text-white/65">
+                    Visite &amp; devis gratuits
+                  </span>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-display text-base font-semibold leading-snug text-white sm:text-[17px]">
-                      {EXPERT_NAME}
-                    </p>
-                    <p className="text-xs text-white/60">Interlocuteur unique</p>
-                  </div>
+                <div className="p-6">
+                  <p className="font-display text-xl font-bold leading-tight text-white">
+                    {EXPERT_NAME}
+                  </p>
+                  <p className="mt-1 text-xs text-white/65">
+                    Responsable des travaux
+                  </p>
+
                   {companyInfo.phone && phoneHref && (
                     <a
                       href={phoneHref}
-                      className="inline-flex shrink-0 items-center gap-1.5 font-mono text-sm font-semibold tabular-nums text-gold-bright transition-colors hover:text-white"
+                      className="mt-5 flex w-full items-center justify-between gap-3 rounded-sm border border-gold-bright/45 bg-gold-bright/10 px-4 py-2.5 text-sm font-semibold text-gold-bright transition-colors hover:border-gold-bright hover:bg-gold-bright hover:text-umber"
                     >
-                      <Phone size={14} strokeWidth={2} />
-                      <span>{companyInfo.phone}</span>
+                      <span className="inline-flex items-center gap-2 font-mono tabular-nums">
+                        <Phone size={15} strokeWidth={2} />
+                        <span>{companyInfo.phone}</span>
+                      </span>
+                      <ArrowUpRight size={15} />
                     </a>
                   )}
+
+                  <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-white/12 pt-4 text-xs">
+                    <div>
+                      <dt className="text-[10px] uppercase tracking-[0.14em] text-white/50">
+                        Assurances
+                      </dt>
+                      <dd className="mt-1 font-semibold text-white">
+                        Décennale &amp; RC Pro
+                      </dd>
+                    </div>
+                    <div className="border-l border-white/12 pl-4">
+                      <dt className="text-[10px] uppercase tracking-[0.14em] text-white/50">
+                        Secteur
+                      </dt>
+                      <dd className="mt-1 font-semibold text-white">
+                        Île-de-France
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
               </div>
             </motion.aside>
@@ -535,7 +563,7 @@ export default function Home() {
             { icon: ShieldCheck, title: "Chantier protégé", text: "Sols, accès et propreté maintenus chaque jour" },
             { icon: BadgeCheck, title: "Assurance décennale", text: "Attestations officielles vérifiables avant travaux" },
             { icon: CheckCircle2, title: "Devis détaillé", text: "Postes, matériaux et délais précisés par écrit" },
-            { icon: HeartHandshake, title: "Interlocuteur unique", text: "Un seul responsable du diagnostic à la livraison" },
+            { icon: HeartHandshake, title: "Suivi direct", text: "Un responsable dédié du diagnostic à la livraison" },
           ].map(({ icon: Icon, title, text }) => (
             <div key={title} className="flex items-start gap-3.5 px-5 py-6 sm:px-7 lg:py-7">
               <Icon size={18} strokeWidth={1.7} className="mt-0.5 shrink-0 text-gold" />

@@ -15,71 +15,71 @@ import {
 
 const SERVICES = [
   {
-    id: "isolation-murs-interieurs",
+    id: "isolation-murs-iti",
     num: "01",
-    shortLabel: "Murs intérieurs",
-    icon: Building2,
-    title: "Isolation des murs intérieurs",
-    intro:
-      "Améliorez le confort de vos pièces grâce à une isolation des murs adaptée à la nature du support et à la configuration du logement.",
-    description:
-      "Nous évaluons la nature des murs, les contraintes du logement et les besoins thermiques avant de poser une isolation intérieure adaptée et un doublage soigné.",
-    points: [
-      "Étude de la nature et de l'état des murs",
-      "Choix d'un isolant adapté au projet",
-      "Pose de l'ossature ou du système de doublage",
-      "Préparation des surfaces et finitions intérieures",
-    ],
-  },
-  {
-    id: "isolation-thermique",
-    num: "02",
     shortLabel: "Isolation ITI",
     icon: Layers3,
-    title: "Isolation thermique par l'intérieur (ITI)",
+    title: "Isolation des murs (ITI)",
     intro:
-      "Améliorez le confort thermique de votre logement grâce à une isolation intérieure conçue selon ses caractéristiques.",
+      "Coupez l'effet paroi froide et améliorez durablement la performance énergétique et acoustique de votre logement.",
     description:
-      "L'ITI améliore le confort thermique du logement en ajoutant une couche isolante côté intérieur. Le choix du système tient compte de la performance recherchée, de l'humidité et de la surface habitable disponible.",
+      "Avant toute pose, nous contrôlons la nature du mur et la présence éventuelle d'humidité. Le doublage isolant (laine minérale, panneau haute performance ou complexe collé) est ensuite dimensionné pour préserver votre surface habitable tout en traitant les ponts thermiques.",
     points: [
-      "Réduction des déperditions thermiques des parois traitées",
-      "Amélioration du confort en hiver comme en été",
-      "Choix des matériaux selon les contraintes du logement",
-      "Étude de l'impact sur la surface habitable",
+      "Contrôle préalable des murs et du taux d'humidité",
+      "Choix de l'épaisseur et du système selon le bâti",
+      "Pose de l'isolant avec membrane pare-vapeur",
+      "Soins particuliers aux tableaux de fenêtres et prises",
     ],
   },
   {
-    id: "enduits-finitions",
+    id: "platrerie-cloisons",
+    num: "02",
+    shortLabel: "Plâtrerie & cloisons",
+    icon: Building2,
+    title: "Plâtrerie & cloisons",
+    intro:
+      "Redistribuez vos pièces, isolez les bruits entre espaces et redressez vos murs anciens avec des cloisons propres et solides.",
+    description:
+      "Nous montons des cloisons sèches sur ossature métallique avec laine acoustique intégrée, créons des coffrages ou caissons techniques et intégrons proprement les passages de gaines électriques, plomberie et VMC avant fermeture.",
+    points: [
+      "Création et modification de cloisons intérieures",
+      "Renfort phonique entre chambres et pièces de vie",
+      "Doublage d'équerre sur supports irréguliers",
+      "Caissons techniques et passage discret des gaines",
+    ],
+  },
+  {
+    id: "plafonds-rampants",
     num: "03",
-    shortLabel: "Doublage & finitions",
-    icon: Hammer,
-    title: "Doublage & finitions intérieures",
-    intro:
-      "Améliorez le confort de vos pièces avec des doublages et des finitions intérieures soignés, adaptés à votre logement.",
-    description:
-      "Nous réalisons les finitions des parois isolées afin d'obtenir des surfaces régulières, propres et prêtes à recevoir la décoration souhaitée.",
-    points: [
-      "Pose de plaques de plâtre et de doublages",
-      "Préparation des joints et des surfaces",
-      "Finitions régulières et soignées",
-      "Surfaces prêtes à recevoir leur décoration",
-    ],
-  },
-  {
-    id: "reparation-supports",
-    num: "04",
     shortLabel: "Plafonds & rampants",
     icon: Wrench,
-    title: "Isolation des plafonds et rampants",
+    title: "Plafonds & rampants",
     intro:
-      "Améliorez l'équilibre thermique de vos pièces en traitant les plafonds et rampants selon la configuration des lieux.",
+      "Limitez les déperditions par la toiture et bénéficiez de plafonds droits, isolés et prêts à accueillir votre éclairage.",
     description:
-      "Nous examinons la configuration des plafonds et des rampants, les accès disponibles et les contraintes techniques avant de définir la méthode de pose et l'isolant adaptés.",
+      "La toiture représente un poste majeur de perte de chaleur. Nous assurons la mise en œuvre d'ossatures suspendues pour faux-plafonds, l'isolation continue des rampants sous toiture, la continuité de l'étanchéité à l'air et la pose de trappes d'accès isolées.",
     points: [
-      "Vérification de la structure et des supports",
-      "Choix d'un isolant adapté aux combles et rampants",
-      "Pose soignée autour des éléments techniques",
-      "Préparation des finitions intérieures",
+      "Faux-plafonds suspendus droits et acoustiques",
+      "Isolation ajustée des combles et rampants",
+      "Traitement des jonctions mur / plafond",
+      "Trappes de visite isolées et réservations spots",
+    ],
+  },
+  {
+    id: "joints-enduits",
+    num: "04",
+    shortLabel: "Joints & enduits",
+    icon: Hammer,
+    title: "Bandes, joints & enduits",
+    intro:
+      "Des surfaces planes, des angles nets et une préparation rigoureuse pour une mise en peinture sans défauts apparents.",
+    description:
+      "Une bonne isolation se juge aussi à la netteté de la finition. Nous appliquons les bandes papier et armatures d'angles, effectuons les passes d'enduit et le ratissage complet avant un ponçage fin vérifié à la lumière rasante.",
+    points: [
+      "Traitement des joints de plaques et bandes armées",
+      "Protection renforcée des angles sortants",
+      "Enduit de rebouchage et ratissage complet",
+      "Ponçage soigné, surfaces prêtes à peindre",
     ],
   },
 ];

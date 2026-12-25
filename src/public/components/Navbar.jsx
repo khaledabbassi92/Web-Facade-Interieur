@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, useScroll, useSpring } from "motion/react";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, Phone, X } from "lucide-react";
 
 const NAV_LINKS = [
   { label: "Accueil", href: "/" },
@@ -100,12 +100,12 @@ export default function Navbar() {
         />
       </div>
 
-      <div className="mx-auto flex h-[72px] max-w-[1380px] items-center justify-between gap-8 px-5 sm:px-8 lg:px-12">
+      <div className="mx-auto flex h-[72px] max-w-[1380px] items-center justify-between gap-3 px-4 sm:px-6 lg:gap-8 lg:px-12">
         {/* Zone 1: Brand Wordmark */}
         <Link
           to="/"
           onClick={() => handleLinkClick("/")}
-          className="inline-flex items-center gap-3 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90 lg:gap-3"
         >
           <span
             className="flex h-9 px-2 items-center justify-center rounded-sm border border-gold-bright/50 bg-umber font-display text-[12px] font-extrabold tracking-[0.06em] text-gold-bright"
@@ -114,10 +114,10 @@ export default function Navbar() {
             MRI
           </span>
           <span className="flex flex-col leading-none">
-            <span className="font-display text-[20px] font-extrabold tracking-[0.04em] text-umber">
+            <span className="font-display text-[18px] font-extrabold tracking-[0.04em] text-umber lg:text-[20px]">
               MIRA
             </span>
-            <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">
+            <span className="mt-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-gold lg:text-[10px] lg:tracking-[0.14em]">
               Rénovation Intérieure
             </span>
           </span>
@@ -126,7 +126,7 @@ export default function Navbar() {
         {/* Zone 2: Primary Navigation */}
         <nav
           aria-label="Navigation principale"
-          className="hidden items-center gap-8 md:flex"
+          className="hidden items-center gap-3 md:flex lg:gap-7"
         >
           {NAV_LINKS.map((link) => {
             const basePath = link.href.split("#")[0] || "/";
@@ -136,7 +136,7 @@ export default function Navbar() {
                 key={link.href}
                 to={link.href}
                 onClick={() => handleLinkClick(link.href)}
-                className={`group relative py-1.5 text-[13.5px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                className={`group relative py-1.5 text-[12.5px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 lg:text-[13.5px] ${
                   isActive ? "text-umber font-semibold" : "text-stone hover:text-umber"
                 }`}
               >
@@ -155,12 +155,22 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Zone 3: Primary Actions */}
+        <div className="flex items-center gap-2 shrink-0 lg:gap-2.5">
+          {phone && phoneHref && (
+            <a
+              href={phoneHref}
+              className="hidden items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-2.5 py-2 font-mono text-[12px] font-semibold tabular-nums text-umber whitespace-nowrap shrink-0 transition-colors duration-200 hover:border-gold hover:text-gold md:inline-flex lg:gap-2 lg:px-4 lg:py-2.5 lg:text-[12.5px]"
+            >
+              <Phone size={13} strokeWidth={2} className="shrink-0 text-gold lg:h-[14px] lg:w-[14px]" />
+              <span>{phone}</span>
+            </a>
+          )}
+
           <Link
             to="/contact#coordonnees"
             onClick={handleQuoteClick}
-            className="hidden items-center gap-2 rounded-sm bg-umber px-5 py-2.5 text-[13px] font-semibold text-ivory whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-gold-bright hover:text-umber md:inline-flex"
+            className="hidden items-center gap-1.5 rounded-sm bg-umber px-3 py-2 text-[12.5px] font-semibold text-ivory whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-gold-bright hover:text-umber md:inline-flex lg:gap-2 lg:px-5 lg:py-2.5 lg:text-[13px]"
           >
             <span>Devis gratuit</span>
             <ArrowUpRight size={14} strokeWidth={2} />
