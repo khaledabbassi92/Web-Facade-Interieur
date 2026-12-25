@@ -513,7 +513,7 @@ export default function Home() {
                     {EXPERT_NAME}
                   </p>
                   <p className="mt-1 text-xs text-white/65">
-                    Responsable des travaux
+                    Dirigeant · Suivi de chantier
                   </p>
 
                   {companyInfo.phone && phoneHref && (
