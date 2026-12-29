@@ -172,7 +172,7 @@ export default function Navbar() {
         {/* Zone 2: Primary Navigation */}
         <nav
           aria-label="Navigation principale"
-          className="hidden items-center gap-3 md:flex lg:gap-7"
+          className="hidden items-center gap-3 lg:flex lg:gap-7"
         >
           {NAV_LINKS.map((link) => {
             const basePath = link.href.split("#")[0] || "/";
@@ -206,7 +206,7 @@ export default function Navbar() {
           {phone && phoneHref && (
             <a
               href={phoneHref}
-              className="hidden items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-2.5 py-2 font-mono text-[12px] font-semibold tabular-nums text-umber whitespace-nowrap shrink-0 transition-colors duration-200 hover:border-gold hover:text-gold md:inline-flex lg:gap-2 lg:px-4 lg:py-2.5 lg:text-[12.5px]"
+              className="hidden items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-2.5 py-2 font-mono text-[12px] font-semibold tabular-nums text-umber whitespace-nowrap shrink-0 transition-colors duration-200 hover:border-gold hover:text-gold lg:inline-flex lg:gap-2 lg:px-4 lg:py-2.5 lg:text-[12.5px]"
             >
               <Phone size={13} strokeWidth={2} className="shrink-0 text-gold lg:h-[14px] lg:w-[14px]" />
               <span>{phone}</span>
@@ -216,7 +216,7 @@ export default function Navbar() {
           <Link
             to="/contact#coordonnees"
             onClick={handleQuoteClick}
-            className="hidden items-center gap-1.5 rounded-sm bg-umber px-3 py-2 text-[12.5px] font-semibold text-ivory whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-gold-bright hover:text-umber md:inline-flex lg:gap-2 lg:px-5 lg:py-2.5 lg:text-[13px]"
+            className="hidden items-center gap-1.5 rounded-sm bg-umber px-3 py-2 text-[12.5px] font-semibold text-ivory whitespace-nowrap shrink-0 transition-all duration-200 hover:bg-gold-bright hover:text-umber lg:inline-flex lg:gap-2 lg:px-5 lg:py-2.5 lg:text-[13px]"
           >
             <span>Devis gratuit</span>
             <ArrowUpRight size={14} strokeWidth={2} />
@@ -227,7 +227,7 @@ export default function Navbar() {
             onClick={() => setIsOpen((prev) => !prev)}
             aria-label={isOpen ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={isOpen}
-            className="flex h-11 w-11 items-center justify-center rounded-sm border border-rule text-umber transition-colors hover:border-gold hover:text-gold md:hidden cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-sm border border-rule text-umber transition-colors hover:border-gold hover:text-gold lg:hidden cursor-pointer"
           >
             {isOpen ? <X size={20} strokeWidth={1.7} /> : <Menu size={20} strokeWidth={1.7} />}
           </button>
@@ -236,7 +236,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       <div
-        className={`overflow-hidden border-t border-rule bg-ivory transition-all duration-250 ease-out md:hidden ${
+        className={`overflow-hidden border-t border-rule bg-ivory transition-all duration-250 ease-out lg:hidden ${
           isOpen ? "max-h-[560px] opacity-100" : "pointer-events-none max-h-0 border-t-transparent opacity-0"
         }`}
       >
