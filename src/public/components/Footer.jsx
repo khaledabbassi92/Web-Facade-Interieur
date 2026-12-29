@@ -26,21 +26,25 @@ export default function Footer() {
   });
 
   useEffect(() => {
-    fetch("/api/text")
+    let cancelled = false;
+    fetch("/api/text", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((result) => {
-        if (result?.success && result.data) {
-          setTextData({
-            phone: result.data.phone || "",
-            email: result.data.email || "",
-            address: result.data.address || "",
-          });
-        }
+        if (cancelled || !result?.success || !result.data) return;
+        setTextData({
+          phone: typeof result.data.phone === "string" ? result.data.phone.trim() : "",
+          email: typeof result.data.email === "string" ? result.data.email.trim() : "",
+          address: typeof result.data.address === "string" ? result.data.address.trim() : "",
+        });
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^0-9+]/g, "")}` : null;
+  const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
+  const mailtoHref = textData.email ? `mailto:${textData.email.trim()}` : null;
 
   return (
     <footer className="bg-umber text-ivory">
@@ -141,19 +145,15 @@ export default function Footer() {
               {textData.phone && phoneHref && (
                 <a
                   href={phoneHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="flex items-center gap-3 text-sm text-ivory/85 transition-colors hover:text-gold-bright tabular-nums"
                 >
                   <Phone size={15} strokeWidth={1.6} className="shrink-0 text-gold-bright" />
                   <span>{textData.phone}</span>
                 </a>
               )}
-              {textData.email && (
+              {textData.email && mailtoHref && (
                 <a
-                  href={`mailto:${textData.email.trim()}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={mailtoHref}
                   className="flex items-center gap-3 text-sm text-ivory/85 transition-colors hover:text-gold-bright break-all"
                 >
                   <Mail size={15} strokeWidth={1.6} className="shrink-0 text-gold-bright" />

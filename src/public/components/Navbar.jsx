@@ -74,7 +74,7 @@ export default function Navbar() {
     setIsOpen(false);
   }, [location.pathname, location.hash]);
 
-  const phoneHref = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : null;
+  const phoneHref = phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : null;
 
   const handleLinkClick = (href) => {
     setIsOpen(false);
@@ -206,8 +206,6 @@ export default function Navbar() {
           {phone && phoneHref && (
             <a
               href={phoneHref}
-              target="_blank"
-              rel="noopener noreferrer"
               className="hidden items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-2.5 py-2 font-mono text-[12px] font-semibold tabular-nums text-umber whitespace-nowrap shrink-0 transition-colors duration-200 hover:border-gold hover:text-gold md:inline-flex lg:gap-2 lg:px-4 lg:py-2.5 lg:text-[12.5px]"
             >
               <Phone size={13} strokeWidth={2} className="shrink-0 text-gold lg:h-[14px] lg:w-[14px]" />
@@ -278,8 +276,6 @@ export default function Navbar() {
             {phone && phoneHref && (
               <a
                 href={phoneHref}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="flex h-11 w-full items-center justify-center rounded-sm border border-rule-strong text-sm font-medium text-umber transition-colors hover:border-gold hover:text-gold tabular-nums"
               >
                 {phone}

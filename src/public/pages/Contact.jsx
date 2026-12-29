@@ -32,18 +32,21 @@ export default function Contact() {
   const [highlighted, setHighlighted] = useState(false);
 
   useEffect(() => {
-    fetch("/api/text")
+    let cancelled = false;
+    fetch("/api/text", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((result) => {
-        if (result?.success && result.data) {
-          setTextData({
-            phone: result.data.phone || "",
-            email: result.data.email || "",
-            address: result.data.address || "",
-          });
-        }
+        if (cancelled || !result?.success || !result.data) return;
+        setTextData({
+          phone: typeof result.data.phone === "string" ? result.data.phone.trim() : "",
+          email: typeof result.data.email === "string" ? result.data.email.trim() : "",
+          address: typeof result.data.address === "string" ? result.data.address.trim() : "",
+        });
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Gentle arrival highlight when jumping directly to #coordonnees
@@ -90,10 +93,8 @@ export default function Contact() {
     }
   };
 
-  const cleanEmail = textData.email.trim();
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
-  const emailSubject = encodeURIComponent("Demande de devis - Mira Rénovation Intérieure");
-  const mailtoHref = cleanEmail ? `mailto:${cleanEmail}?subject=${emailSubject}` : null;
+  const mailtoHref = textData.email.trim() ? `mailto:${textData.email.trim()}` : null;
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
@@ -145,8 +146,6 @@ export default function Contact() {
                   {phoneHref ? (
                     <a
                       href={phoneHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       className="mt-1.5 block font-display text-3xl font-bold tabular-nums tracking-[-0.02em] text-umber transition-colors hover:text-gold"
                     >
                       {textData.phone}
@@ -213,8 +212,6 @@ export default function Contact() {
                   {mailtoHref ? (
                     <a
                       href={mailtoHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       className="mt-1.5 block break-all font-display text-2xl font-bold tracking-[-0.02em] text-umber transition-colors hover:text-gold sm:text-3xl"
                     >
                       {textData.email}
@@ -356,8 +353,6 @@ export default function Contact() {
                 {phoneHref && (
                   <a
                     href={phoneHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-umber text-sm font-semibold text-ivory transition-colors hover:bg-gold-bright hover:text-umber"
                   >
                     <span>Appeler directement</span>
@@ -367,8 +362,6 @@ export default function Contact() {
                 {mailtoHref && (
                   <a
                     href={mailtoHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
                   >
                     <Mail size={15} strokeWidth={1.9} />
