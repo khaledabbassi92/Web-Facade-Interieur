@@ -29,6 +29,7 @@ export default function Contact() {
     address: "",
   });
   const [copiedField, setCopiedField] = useState(null);
+  const [emailFeedback, setEmailFeedback] = useState(false);
   const [highlighted, setHighlighted] = useState(false);
 
   useEffect(() => {
@@ -55,16 +56,54 @@ export default function Contact() {
     }
   }, [location.hash, location.key]);
 
-  const copyValue = (field, value) => {
-    if (!value) return;
-    navigator.clipboard?.writeText(value).then(() => {
-      setCopiedField(field);
-      window.setTimeout(() => setCopiedField(null), 2000);
-    });
+  const fallbackCopy = (text) => {
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      return ok;
+    } catch {
+      return false;
+    }
   };
 
+  const copyValue = (field, value) => {
+    if (!value) return;
+    const markCopied = () => {
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(null), 2000);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(value)
+        .then(markCopied)
+        .catch(() => {
+          if (fallbackCopy(value)) markCopied();
+        });
+    } else if (fallbackCopy(value)) {
+      markCopied();
+    }
+  };
+
+  const handleEmailClick = () => {
+    if (!textData.email) return;
+    copyValue("email", textData.email.trim());
+    setEmailFeedback(true);
+  };
+
+  const cleanEmail = textData.email.trim();
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
-  const mailtoHref = textData.email ? `mailto:${textData.email.trim()}` : null;
+  const emailSubject = encodeURIComponent("Demande de devis - Mira Rénovation Intérieure");
+  const mailtoHref = cleanEmail ? `mailto:${cleanEmail}?subject=${emailSubject}` : null;
+  const gmailHref = cleanEmail
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(cleanEmail)}&su=${emailSubject}`
+    : null;
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
@@ -182,6 +221,7 @@ export default function Contact() {
                   {mailtoHref ? (
                     <a
                       href={mailtoHref}
+                      onClick={handleEmailClick}
                       className="mt-1.5 block break-all font-display text-2xl font-bold tracking-[-0.02em] text-umber transition-colors hover:text-gold sm:text-3xl"
                     >
                       {textData.email}
@@ -330,12 +370,46 @@ export default function Contact() {
                   </a>
                 )}
                 {mailtoHref && (
-                  <a
-                    href={mailtoHref}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
-                  >
-                    <span>Envoyer un e-mail</span>
-                  </a>
+                  <div>
+                    <a
+                      href={mailtoHref}
+                      onClick={handleEmailClick}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
+                    >
+                      <Mail size={15} strokeWidth={1.9} />
+                      <span>Envoyer un e-mail</span>
+                    </a>
+                    <AnimatePresence>
+                      {emailFeedback && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.18 }}
+                          className="mt-2.5 rounded-sm border border-gold-border bg-ivory px-3.5 py-2.5 text-xs leading-relaxed text-taupe"
+                        >
+                          <p>
+                            Adresse copiée :{" "}
+                            <span className="font-semibold text-umber">{cleanEmail}</span>
+                          </p>
+                          {gmailHref && (
+                            <p className="mt-1 text-stone">
+                              Si votre messagerie ne s&rsquo;est pas ouverte,{" "}
+                              <a
+                                href={gmailHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-semibold text-gold underline underline-offset-2 hover:text-umber"
+                              >
+                                ouvrir dans Gmail
+                              </a>
+                              .
+                            </p>
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 )}
                 <Link
                   to="/reviews"

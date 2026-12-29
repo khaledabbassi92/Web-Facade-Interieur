@@ -122,24 +122,24 @@ const PROCESS_STEPS = [
 
 const FAQS = [
   {
-    question: "Comment est calculé le prix des travaux ?",
+    question: "Comment obtenir un devis ?",
     answer:
-      "Le tarif dépend de la surface à traiter, de l'état des supports, des matériaux retenus et du niveau de finition. Après visite technique, vous recevez un devis chiffré poste par poste avant tout engagement.",
+      "Nous convenons d'une visite gratuite sur place pour évaluer vos murs et vos priorités. Vous recevez ensuite un devis écrit détaillé, sans engagement.",
   },
   {
-    question: "Quels sont les délais d'intervention ?",
+    question: "Quels travaux prenez-vous en charge de A à Z ?",
     answer:
-      "Un calendrier précis est fixé dès la validation du devis selon la surface et la configuration du chantier. Nous vous tenons informé de chaque étape jusqu'à la livraison.",
+      "De l'isolation thermique et phonique jusqu'aux cloisons, plafonds, bandes et enduits : vos surfaces sont livrées droites, lisses et prêtes à peindre.",
   },
   {
-    question: "Les finitions sont-elles prises en charge ?",
+    question: "Comment se déroule le chantier dans mon logement ?",
     answer:
-      "Oui. Nous assurons les doublages, la pose des plaques de plâtre, le traitement des joints et la préparation complète des surfaces prêtes à peindre.",
+      "Un calendrier précis est validé avec vous avant le démarrage. Les sols et accès sont protégés et le chantier reste propre et suivi jusqu'à la réception.",
   },
   {
-    question: "Quelles garanties couvrent le chantier ?",
+    question: "Quelles garanties couvrent vos réalisations ?",
     answer:
-      "Tous nos travaux sont couverts par la garantie décennale et notre responsabilité civile professionnelle. Nos attestations à jour sont vérifiables avant le démarrage.",
+      "Tous nos travaux sont couverts par notre garantie décennale et notre responsabilité civile professionnelle. Nos attestations à jour sont remises avant le démarrage.",
   },
 ];
 
@@ -1195,7 +1195,7 @@ export default function Home() {
             <div className="border-b border-rule-strong/70 pb-6">
               <Eyebrow>Questions fréquentes</Eyebrow>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-[-0.025em] text-umber sm:text-4xl">
-                L&rsquo;essentiel avant de démarrer.
+                Des réponses claires à vos questions.
               </h2>
             </div>
 
