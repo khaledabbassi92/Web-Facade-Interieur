@@ -1,5 +1,6 @@
 let inMemoryAdminToken = null;
 let inMemoryAdminUser = null;
+let inMemorySessionActive = false;
 
 export async function parseJsonResponse(response) {
   const text = await response.text();
@@ -13,9 +14,10 @@ export async function parseJsonResponse(response) {
   }
 }
 
-export function setAdminSession(token, user) {
+export function setAdminSession(token, user, active = true) {
   inMemoryAdminToken = typeof token === "string" && token.trim() ? token.trim() : null;
   inMemoryAdminUser = typeof user === "string" && user.trim() ? user.trim() : null;
+  inMemorySessionActive = Boolean(active || inMemoryAdminToken);
   // Clean up any legacy token previously stored in localStorage.
   if (typeof window !== "undefined") {
     try {
@@ -27,6 +29,10 @@ export function setAdminSession(token, user) {
   }
 }
 
+export function hasAdminSession() {
+  return Boolean(inMemoryAdminToken || inMemorySessionActive);
+}
+
 export function getAdminToken() {
   return inMemoryAdminToken;
 }
@@ -36,16 +42,20 @@ export function getAdminUser() {
 }
 
 export function getAdminHeaders() {
-  const token = getAdminToken();
-  if (!token) return {};
-  return {
-    Authorization: `Bearer ${token}`,
+  const headers = {
+    "X-Requested-With": "XMLHttpRequest",
   };
+  const token = getAdminToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
 }
 
 export function clearAdminSession() {
   inMemoryAdminToken = null;
   inMemoryAdminUser = null;
+  inMemorySessionActive = false;
   if (typeof window !== "undefined") {
     try {
       localStorage.removeItem("admin_token");

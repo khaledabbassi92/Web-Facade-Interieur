@@ -80,8 +80,8 @@ async function createServer() {
         return callback(null, false);
       },
       credentials: Boolean(origin),
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "Accept", "X-Requested-With"],
     })(req, res, next);
   });
 

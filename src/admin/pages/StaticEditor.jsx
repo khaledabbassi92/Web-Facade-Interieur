@@ -11,7 +11,7 @@ import {
 import {
   clearAdminSession,
   getAdminHeaders,
-  getAdminToken,
+  hasAdminSession,
   parseJsonResponse,
 } from "../../shared/adminApi";
 
@@ -64,8 +64,7 @@ export default function CompanyInfoEditor() {
       setError("");
       setSaved(false);
 
-      const token = getAdminToken();
-      if (!token) {
+      if (!hasAdminSession()) {
         setError("Session administrateur introuvable. Veuillez vous reconnecter.");
         return;
       }

@@ -19,7 +19,9 @@ import {
   getAdminHeaders,
   getAdminToken,
   getAdminUser,
+  hasAdminSession,
   parseJsonResponse,
+  setAdminSession,
 } from "../shared/adminApi";
 
 const NAVIGATION = [
@@ -63,29 +65,42 @@ export default function AdminLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [parisTime, setParisTime] = useState("");
+  const [authStatus, setAuthStatus] = useState(() =>
+    hasAdminSession() ? "authenticated" : "checking"
+  );
+  const [adminName, setAdminName] = useState(() => getAdminUser() || "Administrateur");
 
   useEffect(() => {
-    const token = getAdminToken();
-    if (!token) {
-      navigate("/admin/login", { replace: true });
-      return;
-    }
-
     let cancelled = false;
     fetch("/api/admin/verify", {
       method: "GET",
       headers: getAdminHeaders(),
+      credentials: "same-origin",
       cache: "no-store",
     })
       .then(async (res) => {
         const data = await parseJsonResponse(res);
-        if (!cancelled && (!res.ok || !data?.success)) {
+        if (cancelled) return;
+        if (res.ok && data?.success) {
+          const verifiedName = data.name || getAdminUser() || "Administrateur";
+          setAdminSession(getAdminToken(), verifiedName, true);
+          setAdminName(verifiedName);
+          setAuthStatus("authenticated");
+        } else {
           clearAdminSession();
+          setAuthStatus("unauthenticated");
           navigate("/admin/login", { replace: true });
         }
       })
       .catch(() => {
-        // Keep current view during transient network hiccups; protected mutations still validate server-side.
+        if (cancelled) return;
+        if (hasAdminSession()) {
+          setAuthStatus("authenticated");
+        } else {
+          clearAdminSession();
+          setAuthStatus("unauthenticated");
+          navigate("/admin/login", { replace: true });
+        }
       });
 
     return () => {
@@ -114,12 +129,11 @@ export default function AdminLayout() {
   const handleLogout = async () => {
     const headers = getAdminHeaders();
     try {
-      if (headers.Authorization) {
-        await fetch("/api/admin/logout", {
-          method: "POST",
-          headers,
-        });
-      }
+      await fetch("/api/admin/logout", {
+        method: "POST",
+        headers,
+        credentials: "same-origin",
+      });
     } catch {
       // Proceed to clear local session even if server is unreachable
     }
@@ -140,9 +154,22 @@ export default function AdminLayout() {
     navigate(path);
   };
 
-  const adminName = getAdminUser() || "Administrateur";
-
   const adminInitial = adminName.trim().charAt(0).toUpperCase() || "A";
+
+  if (authStatus === "checking") {
+    return (
+      <div className="min-h-screen bg-ivory text-umber flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 text-xs font-medium tracking-[0.12em] uppercase text-stone">
+          <span className="h-4 w-4 rounded-full border-2 border-gold border-t-transparent animate-spin" />
+          <span>Vérification de la session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (authStatus !== "authenticated") {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-ivory text-umber flex">

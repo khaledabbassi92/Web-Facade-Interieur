@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Star,
 } from "lucide-react";
-import { getAdminHeaders, parseJsonResponse } from "../../shared/adminApi";
+import { getAdminHeaders, hasAdminSession, parseJsonResponse } from "../../shared/adminApi";
 
 export default function Dashboard() {
   const [views, setViews] = useState({
@@ -49,8 +49,8 @@ export default function Dashboard() {
         res.ok ? parseJsonResponse(res) : null
       );
       const headers = getAdminHeaders();
-      const demandsReq = headers.Authorization
-        ? fetch("/demandeavis", { headers }).then((res) =>
+      const demandsReq = hasAdminSession()
+        ? fetch("/demandeavis", { headers, credentials: "same-origin" }).then((res) =>
             res.ok ? parseJsonResponse(res) : null
           )
         : Promise.resolve(null);

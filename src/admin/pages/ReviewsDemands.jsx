@@ -13,7 +13,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { getAdminHeaders, getAdminToken } from "../../shared/adminApi";
+import { getAdminHeaders, hasAdminSession } from "../../shared/adminApi";
 
 export default function AdminDemandes() {
   const [demandes, setDemandes] = useState([]);
@@ -63,8 +63,7 @@ export default function AdminDemandes() {
       setLoading(true);
       setError(null);
 
-      const token = getAdminToken();
-      if (!token) {
+      if (!hasAdminSession()) {
         setError("Authentification requise. Veuillez vous reconnecter.");
         setLoading(false);
         return;
@@ -99,8 +98,7 @@ export default function AdminDemandes() {
     try {
       setProcessingKey(actionKey);
 
-      const token = getAdminToken();
-      if (!token) {
+      if (!hasAdminSession()) {
         showNotification("error", "Authentification requise.");
         return;
       }
@@ -168,8 +166,7 @@ export default function AdminDemandes() {
     try {
       setProcessingKey(actionKey);
 
-      const token = getAdminToken();
-      if (!token) {
+      if (!hasAdminSession()) {
         showNotification("error", "Authentification requise.");
         return;
       }

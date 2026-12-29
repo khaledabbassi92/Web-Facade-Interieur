@@ -25,7 +25,7 @@ import {
 import {
   clearAdminSession,
   getAdminHeaders,
-  getAdminToken,
+  hasAdminSession,
   parseJsonResponse,
 } from "../../shared/adminApi";
 import CropEditorModal from "../components/CropEditorModal";
@@ -109,8 +109,7 @@ export default function DynamicEditor() {
   );
 
   const requireToken = () => {
-    const token = getAdminToken();
-    if (!token) {
+    if (!hasAdminSession()) {
       setError("Session administrateur introuvable. Veuillez vous reconnecter.");
       return false;
     }

@@ -4,33 +4,34 @@ const { createRateLimiter } = require("./rateLimit");
 
 const router = express.Router();
 
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const SESSION_COOKIE_NAME = "mira_admin_session";
+// Maximum browser-accepted persistent cookie lifetime (400 days), refreshed on every /verify check
+// so the session stays signed in indefinitely until explicit logout.
+const SESSION_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
     ? process.env.SESSION_SECRET.trim()
     : crypto.randomBytes(32).toString("hex");
 
-// Track explicitly logged-out token IDs until they naturally expire.
-const revokedTokens = new Map();
+// Track explicitly logged-out token IDs (bounded FIFO set so memory stays flat).
+const MAX_REVOKED_TOKENS = 1000;
+const revokedTokens = new Set();
+
+function revokeTokenId(jti) {
+  if (!jti) return;
+  revokedTokens.add(jti);
+  while (revokedTokens.size > MAX_REVOKED_TOKENS) {
+    const oldest = revokedTokens.values().next().value;
+    if (oldest === undefined) break;
+    revokedTokens.delete(oldest);
+  }
+}
 
 const loginRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Trop de tentatives de connexion. Veuillez patienter 15 minutes.",
 });
-
-const cleanupRevoked = setInterval(() => {
-  const now = Date.now();
-  for (const [jti, exp] of revokedTokens.entries()) {
-    if (now >= exp) {
-      revokedTokens.delete(jti);
-    }
-  }
-}, 15 * 60 * 1000);
-
-if (typeof cleanupRevoked.unref === "function") {
-  cleanupRevoked.unref();
-}
 
 function safeEqualStrings(a, b) {
   const hashA = crypto.createHash("sha256").update(String(a)).digest();
@@ -78,12 +79,10 @@ function getAdminConfig() {
 }
 
 function signSessionToken(adminName) {
-  const now = Date.now();
   const payload = {
     sub: String(adminName),
     jti: crypto.randomBytes(16).toString("hex"),
-    iat: now,
-    exp: now + SESSION_TTL_MS,
+    iat: Date.now(),
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = crypto
@@ -92,7 +91,6 @@ function signSessionToken(adminName) {
     .digest("base64url");
   return {
     token: `${encodedPayload}.${signature}`,
-    expiresAt: payload.exp,
   };
 }
 
@@ -119,9 +117,6 @@ function verifySessionToken(token) {
     if (!payload || typeof payload.sub !== "string" || typeof payload.jti !== "string") {
       return null;
     }
-    if (typeof payload.exp !== "number" || Date.now() >= payload.exp) {
-      return null;
-    }
     if (revokedTokens.has(payload.jti)) {
       return null;
     }
@@ -129,6 +124,95 @@ function verifySessionToken(token) {
   } catch {
     return null;
   }
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  const cookies = {};
+  if (typeof header !== "string" || !header.trim()) return cookies;
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      cookies[key] = decodeURIComponent(val);
+    } catch {
+      cookies[key] = val;
+    }
+  }
+  return cookies;
+}
+
+function setSessionCookie(res, token) {
+  res.append(
+    "Set-Cookie",
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${SESSION_COOKIE_MAX_AGE_SECONDS}; HttpOnly; Secure; SameSite=None; Partitioned`
+  );
+}
+
+function clearSessionCookie(res) {
+  res.append(
+    "Set-Cookie",
+    `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`
+  );
+}
+
+function buildExplicitAllowedOrigins() {
+  const origins = new Set();
+  const rawList = [process.env.APP_URL, process.env.ALLOWED_ORIGINS].filter(Boolean).join(",");
+  for (const entry of rawList.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    try {
+      origins.add(new URL(trimmed).origin);
+    } catch {
+      // Ignore malformed origins
+    }
+  }
+  return origins;
+}
+
+const CSRF_ALLOWED_ORIGINS = buildExplicitAllowedOrigins();
+
+function isSafeCookieMutation(req) {
+  const method = String(req.method || "").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return true;
+  }
+
+  const requestedWith = String(req.get("x-requested-with") || "").trim().toLowerCase();
+  if (requestedWith === "xmlhttprequest") {
+    return true;
+  }
+
+  const originHeader = req.get("origin") || "";
+  if (!originHeader) {
+    return false;
+  }
+
+  if (CSRF_ALLOWED_ORIGINS.has(originHeader)) {
+    return true;
+  }
+
+  const hostHeader = (req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
+  try {
+    const parsed = new URL(originHeader);
+    if (hostHeader && parsed.host === hostHeader) {
+      return true;
+    }
+    if (
+      process.env.NODE_ENV !== "production" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
 }
 
 function extractBearerToken(req) {
@@ -140,13 +224,26 @@ function extractBearerToken(req) {
   return authHeader.trim();
 }
 
+function extractSessionToken(req) {
+  const bearer = extractBearerToken(req);
+  if (bearer) {
+    return { token: bearer, source: "bearer" };
+  }
+  const cookies = parseCookies(req);
+  const cookieToken = cookies[SESSION_COOKIE_NAME];
+  if (cookieToken) {
+    return { token: cookieToken, source: "cookie" };
+  }
+  return { token: "", source: null };
+}
+
 /* ============================================================
    AUTH MIDDLEWARE
 ============================================================ */
 
 function requireAdminAuth(req, res, next) {
   try {
-    const token = extractBearerToken(req);
+    const { token, source } = extractSessionToken(req);
 
     if (!token) {
       return res.status(401).json({
@@ -157,9 +254,19 @@ function requireAdminAuth(req, res, next) {
 
     const payload = verifySessionToken(token);
     if (!payload) {
+      if (source === "cookie") {
+        clearSessionCookie(res);
+      }
       return res.status(401).json({
         success: false,
         message: "Session administrateur invalide ou expirée.",
+      });
+    }
+
+    if (source === "cookie" && !isSafeCookieMutation(req)) {
+      return res.status(403).json({
+        success: false,
+        message: "Requête refusée (vérification de sécurité).",
       });
     }
 
@@ -167,6 +274,7 @@ function requireAdminAuth(req, res, next) {
       name: payload.sub,
       jti: payload.jti,
       exp: payload.exp,
+      authSource: source,
     };
 
     return next();
@@ -216,13 +324,13 @@ router.post("/login", loginRateLimiter, (req, res) => {
     }
 
     loginRateLimiter.reset(req);
-    const { token, expiresAt } = signSessionToken(config.name);
+    const { token } = signSessionToken(config.name);
+    setSessionCookie(res, token);
 
     return res.status(200).json({
       success: true,
       name: config.name,
       token,
-      expiresAt,
       message: "Connexion réussie.",
     });
   } catch (error) {
@@ -235,13 +343,26 @@ router.post("/login", loginRateLimiter, (req, res) => {
 });
 
 /* ============================================================
-   LOGOUT (REVOKES CURRENT SESSION TOKEN)
+   LOGOUT (REVOKES CURRENT SESSION TOKEN & CLEARS COOKIE)
 ============================================================ */
 
-router.post("/logout", requireAdminAuth, (req, res) => {
-  if (req.admin?.jti && req.admin?.exp) {
-    revokedTokens.set(req.admin.jti, req.admin.exp);
+router.post("/logout", (req, res) => {
+  const { token, source } = extractSessionToken(req);
+  if (source === "cookie" && !isSafeCookieMutation(req)) {
+    return res.status(403).json({
+      success: false,
+      message: "Requête refusée (vérification de sécurité).",
+    });
   }
+
+  if (token) {
+    const payload = verifySessionToken(token);
+    if (payload?.jti) {
+      revokeTokenId(payload.jti);
+    }
+  }
+
+  clearSessionCookie(res);
   return res.status(200).json({
     success: true,
     message: "Déconnexion réussie.",
@@ -249,10 +370,14 @@ router.post("/logout", requireAdminAuth, (req, res) => {
 });
 
 /* ============================================================
-   VERIFY CURRENT ADMIN SESSION
+   VERIFY CURRENT ADMIN SESSION (ROLLING REFRESH)
 ============================================================ */
 
 router.get("/verify", requireAdminAuth, (req, res) => {
+  const { token } = extractSessionToken(req);
+  if (token) {
+    setSessionCookie(res, token);
+  }
   return res.status(200).json({
     success: true,
     name: req.admin.name,

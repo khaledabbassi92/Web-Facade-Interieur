@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import { parseJsonResponse, setAdminSession } from "../shared/adminApi";
+import { getAdminHeaders, parseJsonResponse, setAdminSession } from "../shared/adminApi";
 
 export default function AdminLogin({ onLoginSuccess }) {
   const navigate = useNavigate();
@@ -19,11 +19,35 @@ export default function AdminLogin({ onLoginSuccess }) {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/verify", {
+      method: "GET",
+      headers: getAdminHeaders(),
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        const data = await parseJsonResponse(res);
+        if (!cancelled && res.ok && data?.success) {
+          setAdminSession(null, data.name || "Administrateur", true);
+          navigate("/admin/dashboard", { replace: true });
+        }
+      })
+      .catch(() => {
+        // Stay on login form on transient network errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const cleanName = name.trim();
-    const cleanPassword = password.trim();
+    const formData = new FormData(e.currentTarget);
+    const cleanName = String(formData.get("username") || name || "").trim();
+    const cleanPassword = String(formData.get("password") || password || "").trim();
 
     if (!cleanName || !cleanPassword) {
       setErrorMessage("Veuillez renseigner votre identifiant et votre mot de passe.");
@@ -36,8 +60,10 @@ export default function AdminLogin({ onLoginSuccess }) {
     try {
       const response = await fetch("/api/admin/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
         },
         body: JSON.stringify({
           name: cleanName,
@@ -47,8 +73,8 @@ export default function AdminLogin({ onLoginSuccess }) {
 
       const data = await parseJsonResponse(response);
 
-      if (response.ok && data.success && data.token) {
-        setAdminSession(data.token, data.name || cleanName);
+      if (response.ok && data.success) {
+        setAdminSession(data.token || null, data.name || cleanName, true);
 
         if (onLoginSuccess) {
           onLoginSuccess(data.token, data.name);
@@ -157,6 +183,7 @@ export default function AdminLogin({ onLoginSuccess }) {
                   />
                   <input
                     id="admin-username"
+                    name="username"
                     type="text"
                     value={name}
                     onChange={(e) => {
@@ -186,6 +213,7 @@ export default function AdminLogin({ onLoginSuccess }) {
                   />
                   <input
                     id="admin-password"
+                    name="password"
                     type="password"
                     value={password}
                     onChange={(e) => {
@@ -212,7 +240,7 @@ export default function AdminLogin({ onLoginSuccess }) {
 
               <button
                 type="submit"
-                disabled={isLoading || !name.trim() || !password.trim()}
+                disabled={isLoading}
                 className="h-11 w-full rounded-sm bg-umber text-ivory text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition hover:bg-gold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer mt-1"
               >
                 {isLoading ? (

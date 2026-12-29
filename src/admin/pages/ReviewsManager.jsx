@@ -12,7 +12,7 @@ import {
 import {
   clearAdminSession,
   getAdminHeaders,
-  getAdminToken,
+  hasAdminSession,
   parseJsonResponse,
 } from "../../shared/adminApi";
 
@@ -95,8 +95,7 @@ export default function ReviewsManager() {
     e.preventDefault();
     setMessage("");
 
-    const token = getAdminToken();
-    if (!token) {
+    if (!hasAdminSession()) {
       setMessage("Session administrateur introuvable. Veuillez vous reconnecter.");
       return;
     }
@@ -172,8 +171,7 @@ export default function ReviewsManager() {
   const handleSaveReview = async (review, index) => {
     setMessage("");
 
-    const token = getAdminToken();
-    if (!token) {
+    if (!hasAdminSession()) {
       setMessage("Session administrateur introuvable. Veuillez vous reconnecter.");
       return;
     }
@@ -237,8 +235,7 @@ export default function ReviewsManager() {
   const handleDelete = async (review, index) => {
     setMessage("");
 
-    const token = getAdminToken();
-    if (!token) {
+    if (!hasAdminSession()) {
       setMessage("Session administrateur introuvable. Veuillez vous reconnecter.");
       return;
     }
