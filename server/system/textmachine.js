@@ -157,21 +157,24 @@ router.put(
         address,
       } = req.body || {};
 
+      const cleanPhone =
+        typeof phone === "string" ? phone.trim().slice(0, 40) : "";
+      const cleanEmail =
+        typeof email === "string" ? email.trim().slice(0, 120) : "";
+      const cleanAddress =
+        typeof address === "string" ? address.trim().slice(0, 300) : "";
+
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: "Format d'adresse e-mail invalide.",
+        });
+      }
+
       const updatedData = {
-        phone:
-          typeof phone === "string"
-            ? phone.trim()
-            : "",
-
-        email:
-          typeof email === "string"
-            ? email.trim()
-            : "",
-
-        address:
-          typeof address === "string"
-            ? address.trim()
-            : "",
+        phone: cleanPhone,
+        email: cleanEmail,
+        address: cleanAddress,
       };
 
       const saved =
@@ -185,11 +188,6 @@ router.put(
         });
       }
 
-      console.log(
-        "✅ text.json updated:",
-        updatedData
-      );
-
       return res.status(200).json({
         success: true,
         data: updatedData,
@@ -197,7 +195,7 @@ router.put(
     } catch (error) {
       console.error(
         "❌ PUT /api/text error:",
-        error
+        error.message
       );
 
       return res.status(500).json({

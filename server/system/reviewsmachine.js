@@ -310,14 +310,14 @@ router.post(
       -------------------------------------------------------- */
 
       const newReview = {
-        name: name.trim(),
+        name: name.trim().slice(0, 80),
 
         rating:
           normalizeRating(rating),
 
         description:
           typeof description === "string"
-            ? description.trim()
+            ? description.trim().slice(0, 2000)
             : "",
       };
 

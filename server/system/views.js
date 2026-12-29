@@ -1,8 +1,14 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
+const { createRateLimiter } = require("./rateLimit");
 
 const router = express.Router();
+const recordViewLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 20,
+  message: "Trop de requêtes de statistiques.",
+});
 const viewsFilePath = path.join(__dirname, "..", "views.json");
 const TIMEZONE = "Europe/Paris";
 
@@ -132,7 +138,7 @@ router.get("/", (req, res) => {
 // ==========================================
 // POST /api/views -> Record a View
 // ==========================================
-router.post("/", (req, res) => {
+router.post("/", recordViewLimiter, (req, res) => {
   try {
     const data = readViews();
     const currentDate = getFrenchDate();

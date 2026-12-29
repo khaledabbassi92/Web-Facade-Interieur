@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import { parseJsonResponse } from "../shared/adminApi";
+import { parseJsonResponse, setAdminSession } from "../shared/adminApi";
 
 export default function AdminLogin({ onLoginSuccess }) {
   const navigate = useNavigate();
@@ -22,7 +22,10 @@ export default function AdminLogin({ onLoginSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!name.trim() || !password.trim()) {
+    const cleanName = name.trim();
+    const cleanPassword = password.trim();
+
+    if (!cleanName || !cleanPassword) {
       setErrorMessage("Veuillez renseigner votre identifiant et votre mot de passe.");
       return;
     }
@@ -37,16 +40,15 @@ export default function AdminLogin({ onLoginSuccess }) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          name: name.trim(),
-          password: password.trim(),
+          name: cleanName,
+          password: cleanPassword,
         }),
       });
 
       const data = await parseJsonResponse(response);
 
       if (response.ok && data.success && data.token) {
-        localStorage.setItem("admin_token", data.token);
-        localStorage.setItem("admin_user", data.name || name.trim());
+        setAdminSession(data.token, data.name || cleanName);
 
         if (onLoginSuccess) {
           onLoginSuccess(data.token, data.name);

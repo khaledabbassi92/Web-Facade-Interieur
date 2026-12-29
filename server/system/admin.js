@@ -1,46 +1,143 @@
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
+const crypto = require("crypto");
+const { createRateLimiter } = require("./rateLimit");
 
 const router = express.Router();
 
-/* ============================================================
-   ADMIN CONFIG
-   Searches common locations for admin.json
-============================================================ */
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const SESSION_SECRET =
+  process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
+    ? process.env.SESSION_SECRET.trim()
+    : crypto.randomBytes(32).toString("hex");
 
-function getAdminConfig() {
-  const candidatePaths = [
-    path.join(process.cwd(), "admin.json"),
-    path.join(__dirname, "admin.json"),
-    path.join(__dirname, "..", "admin.json"),
-    path.join(__dirname, "..", "..", "admin.json"),
-  ];
+// Track explicitly logged-out token IDs until they naturally expire.
+const revokedTokens = new Map();
 
-  for (const candidate of candidatePaths) {
-    if (!fs.existsSync(candidate)) {
-      continue;
-    }
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Trop de tentatives de connexion. Veuillez patienter 15 minutes.",
+});
 
-    try {
-      const raw = fs.readFileSync(candidate, "utf8");
-
-      if (!raw.trim()) {
-        console.error("❌ admin.json is empty:", candidate);
-        return null;
-      }
-
-      const config = JSON.parse(raw);
-
-      return config;
-    } catch (error) {
-      console.error("❌ Error reading admin.json:", error.message);
-      return null;
+const cleanupRevoked = setInterval(() => {
+  const now = Date.now();
+  for (const [jti, exp] of revokedTokens.entries()) {
+    if (now >= exp) {
+      revokedTokens.delete(jti);
     }
   }
+}, 15 * 60 * 1000);
 
-  console.error("❌ admin.json not found.");
-  return null;
+if (typeof cleanupRevoked.unref === "function") {
+  cleanupRevoked.unref();
+}
+
+function safeEqualStrings(a, b) {
+  const hashA = crypto.createHash("sha256").update(String(a)).digest();
+  const hashB = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function verifyScryptHash(plainPassword, storedHash) {
+  const parts = String(storedHash).split(":");
+  if (parts.length !== 3 || parts[0] !== "scrypt") {
+    return false;
+  }
+  const salt = parts[1];
+  const expectedHex = parts[2];
+  if (!salt || !expectedHex) {
+    return false;
+  }
+  try {
+    const expected = Buffer.from(expectedHex, "hex");
+    const derived = crypto.scryptSync(String(plainPassword), salt, expected.length);
+    if (derived.length !== expected.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function getAdminConfig() {
+  const envName = typeof process.env.ADMIN_USERNAME === "string" ? process.env.ADMIN_USERNAME.trim() : "";
+  const envPasswordHash =
+    typeof process.env.ADMIN_PASSWORD_HASH === "string" ? process.env.ADMIN_PASSWORD_HASH.trim() : "";
+  const envPassword = typeof process.env.ADMIN_PASSWORD === "string" ? process.env.ADMIN_PASSWORD.trim() : "";
+
+  if (!envName || (!envPasswordHash && !envPassword)) {
+    return null;
+  }
+
+  return {
+    name: envName,
+    passwordHash: envPasswordHash || null,
+    password: envPassword || null,
+  };
+}
+
+function signSessionToken(adminName) {
+  const now = Date.now();
+  const payload = {
+    sub: String(adminName),
+    jti: crypto.randomBytes(16).toString("hex"),
+    iat: now,
+    exp: now + SESSION_TTL_MS,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const signature = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(encodedPayload)
+    .digest("base64url");
+  return {
+    token: `${encodedPayload}.${signature}`,
+    expiresAt: payload.exp,
+  };
+}
+
+function verifySessionToken(token) {
+  if (typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+
+  const [encodedPayload, providedSig] = parts;
+  if (!encodedPayload || !providedSig) return null;
+
+  const expectedSig = crypto
+    .createHmac("sha256", SESSION_SECRET)
+    .update(encodedPayload)
+    .digest("base64url");
+
+  const providedBuf = Buffer.from(providedSig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (providedBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return null;
+
+  try {
+    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
+    if (!payload || typeof payload.sub !== "string" || typeof payload.jti !== "string") {
+      return null;
+    }
+    if (typeof payload.exp !== "number" || Date.now() >= payload.exp) {
+      return null;
+    }
+    if (revokedTokens.has(payload.jti)) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function extractBearerToken(req) {
+  const authHeader = req.headers.authorization || req.headers.Authorization || "";
+  if (typeof authHeader !== "string" || !authHeader.trim()) return "";
+  if (/^Bearer\s+/i.test(authHeader)) {
+    return authHeader.replace(/^Bearer\s+/i, "").trim();
+  }
+  return authHeader.trim();
 }
 
 /* ============================================================
@@ -49,25 +146,7 @@ function getAdminConfig() {
 
 function requireAdminAuth(req, res, next) {
   try {
-    const authHeader =
-      req.headers.authorization ||
-      req.headers.Authorization ||
-      "";
-
-    if (!authHeader) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentification administrateur requise.",
-      });
-    }
-
-    let token = "";
-
-    if (/^Bearer\s+/i.test(authHeader)) {
-      token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    } else {
-      token = authHeader.trim();
-    }
+    const token = extractBearerToken(req);
 
     if (!token) {
       return res.status(401).json({
@@ -76,25 +155,8 @@ function requireAdminAuth(req, res, next) {
       });
     }
 
-    const config = getAdminConfig();
-
-    if (!config) {
-      return res.status(500).json({
-        success: false,
-        message: "Configuration administrateur introuvable.",
-      });
-    }
-
-    if (!config.masterKey) {
-      return res.status(500).json({
-        success: false,
-        message: "masterKey manquante dans admin.json.",
-      });
-    }
-
-    if (token !== String(config.masterKey)) {
-      console.warn("⚠️ Admin request rejected: invalid token.");
-
+    const payload = verifySessionToken(token);
+    if (!payload) {
       return res.status(401).json({
         success: false,
         message: "Session administrateur invalide ou expirée.",
@@ -102,13 +164,13 @@ function requireAdminAuth(req, res, next) {
     }
 
     req.admin = {
-      name: config.name || "Admin",
+      name: payload.sub,
+      jti: payload.jti,
+      exp: payload.exp,
     };
 
     return next();
-  } catch (error) {
-    console.error("❌ Authentication middleware error:", error);
-
+  } catch {
     return res.status(401).json({
       success: false,
       message: "Authentification invalide.",
@@ -120,76 +182,70 @@ function requireAdminAuth(req, res, next) {
    LOGIN
 ============================================================ */
 
-router.post("/login", (req, res) => {
+router.post("/login", loginRateLimiter, (req, res) => {
   try {
-    const { name, password } = req.body || {};
-
     const config = getAdminConfig();
-
     if (!config) {
-      return res.status(500).json({
+      return res.status(503).json({
         success: false,
-        message: "admin.json introuvable.",
+        message:
+          "Identifiants administrateur non configurés sur le serveur (ADMIN_USERNAME et ADMIN_PASSWORD).",
       });
     }
 
-    if (
-      !config.name ||
-      !config.password ||
-      !config.masterKey
-    ) {
-      return res.status(500).json({
-        success: false,
-        message: "admin.json est incomplet.",
-      });
+    const { name, password } = req.body || {};
+    const inputName = typeof name === "string" ? name.trim().toLowerCase() : "";
+    const configName = config.name.toLowerCase();
+    const inputPassword = typeof password === "string" ? password.trim() : "";
+
+    const nameMatches = Boolean(inputName) && safeEqualStrings(inputName, configName);
+    let passwordMatches = false;
+
+    if (config.passwordHash) {
+      passwordMatches = verifyScryptHash(inputPassword, config.passwordHash);
+    } else if (config.password) {
+      passwordMatches = safeEqualStrings(inputPassword, config.password);
     }
 
-    const inputName = String(name || "")
-      .trim()
-      .toLowerCase();
-
-    const configName = String(config.name)
-      .trim()
-      .toLowerCase();
-
-    const inputPassword = String(password || "").trim();
-
-    const configPassword = String(config.password).trim();
-
-    if (
-      inputName !== configName ||
-      inputPassword !== configPassword
-    ) {
-      console.warn(
-        `❌ Failed admin login attempt for user: "${name || ""}"`
-      );
-
+    if (!nameMatches || !passwordMatches) {
+      console.warn("⚠️ Failed admin login attempt.");
       return res.status(401).json({
         success: false,
         message: "Identifiant ou mot de passe incorrect.",
       });
     }
 
-    console.log(`✅ Admin logged in successfully: ${config.name}`);
+    loginRateLimiter.reset(req);
+    const { token, expiresAt } = signSessionToken(config.name);
 
     return res.status(200).json({
       success: true,
       name: config.name,
-
-      // ReviewsManager and the rest of the admin system
-      // expect this exact property.
-      token: String(config.masterKey),
-
+      token,
+      expiresAt,
       message: "Connexion réussie.",
     });
   } catch (error) {
-    console.error("❌ Login error:", error);
-
+    console.error("❌ Login error:", error.message);
     return res.status(500).json({
       success: false,
       message: "Erreur serveur lors de la connexion.",
     });
   }
+});
+
+/* ============================================================
+   LOGOUT (REVOKES CURRENT SESSION TOKEN)
+============================================================ */
+
+router.post("/logout", requireAdminAuth, (req, res) => {
+  if (req.admin?.jti && req.admin?.exp) {
+    revokedTokens.set(req.admin.jti, req.admin.exp);
+  }
+  return res.status(200).json({
+    success: true,
+    message: "Déconnexion réussie.",
+  });
 });
 
 /* ============================================================
@@ -202,10 +258,6 @@ router.get("/verify", requireAdminAuth, (req, res) => {
     name: req.admin.name,
   });
 });
-
-/* ============================================================
-   EXPORT
-============================================================ */
 
 module.exports = router;
 module.exports.requireAdminAuth = requireAdminAuth;

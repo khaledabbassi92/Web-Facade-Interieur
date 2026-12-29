@@ -1,3 +1,6 @@
+let inMemoryAdminToken = null;
+let inMemoryAdminUser = null;
+
 export async function parseJsonResponse(response) {
   const text = await response.text();
   try {
@@ -10,8 +13,26 @@ export async function parseJsonResponse(response) {
   }
 }
 
+export function setAdminSession(token, user) {
+  inMemoryAdminToken = typeof token === "string" && token.trim() ? token.trim() : null;
+  inMemoryAdminUser = typeof user === "string" && user.trim() ? user.trim() : null;
+  // Clean up any legacy token previously stored in localStorage.
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("admin_token");
+      localStorage.removeItem("admin_user");
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
 export function getAdminToken() {
-  return typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
+  return inMemoryAdminToken;
+}
+
+export function getAdminUser() {
+  return inMemoryAdminUser;
 }
 
 export function getAdminHeaders() {
@@ -23,8 +44,14 @@ export function getAdminHeaders() {
 }
 
 export function clearAdminSession() {
+  inMemoryAdminToken = null;
+  inMemoryAdminUser = null;
   if (typeof window !== "undefined") {
-    localStorage.removeItem("admin_token");
-    localStorage.removeItem("admin_user");
+    try {
+      localStorage.removeItem("admin_token");
+      localStorage.removeItem("admin_user");
+    } catch {
+      // Ignore storage errors
+    }
   }
 }

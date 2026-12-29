@@ -3,11 +3,18 @@ const fs = require("fs");
 const path = require("path");
 
 const { requireAdminAuth } = require("./admin");
+const { createRateLimiter } = require("./rateLimit");
 
 const router = express.Router();
 
 // Path to demands file
 const demandsFilePath = path.resolve(__dirname, "../demandesavis.json");
+
+const submitDemandLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: "Trop de demandes envoyées. Veuillez réessayer dans quelques minutes.",
+});
 
 // Helper to safely read a JSON file
 const readJsonFile = (filePath) => {
@@ -20,7 +27,7 @@ const readJsonFile = (filePath) => {
         if (parsed && Array.isArray(parsed.reviews)) return parsed.reviews;
       }
     } catch (err) {
-      console.error(`Erreur de parsing ${filePath}:`, err);
+      console.error("Erreur de parsing demandesavis.json:", err.message);
     }
   }
   return [];
@@ -34,7 +41,7 @@ router.get("/", requireAdminAuth, (req, res) => {
     const data = readJsonFile(demandsFilePath);
     return res.status(200).json(data);
   } catch (err) {
-    console.error("Erreur lecture demandesavis.json:", err);
+    console.error("Erreur lecture demandesavis.json:", err.message);
     return res.status(500).json({ error: "Erreur lecture des demandes" });
   }
 });
@@ -42,29 +49,46 @@ router.get("/", requireAdminAuth, (req, res) => {
 // ============================================================
 // 2. POST /demandeavis - Saves strictly: name, contact, description, rating, timeSent
 // ============================================================
-router.post("/", (req, res) => {
-  const { name, contact, description, rating, timeSent } = req.body || {};
+router.post("/", submitDemandLimiter, (req, res) => {
+  const { name, contact, description, rating } = req.body || {};
 
   try {
+    const cleanName = typeof name === "string" ? name.trim().slice(0, 80) : "";
+    const cleanContact = typeof contact === "string" ? contact.trim().slice(0, 120) : "";
+    const cleanDescription = typeof description === "string" ? description.trim().slice(0, 2000) : "";
+
+    if (!cleanName) {
+      return res.status(400).json({
+        success: false,
+        message: "Le nom est requis.",
+      });
+    }
+
+    if (!cleanDescription) {
+      return res.status(400).json({
+        success: false,
+        message: "Le message d'avis est requis.",
+      });
+    }
+
     const demands = readJsonFile(demandsFilePath);
 
-    const numRating = typeof rating === "number" ? rating : parseFloat(rating) || 5;
+    const parsedRating = typeof rating === "number" ? rating : parseFloat(String(rating ?? ""));
+    const numRating = Number.isFinite(parsedRating) ? parsedRating : 5;
     const safeRating = Math.max(0, Math.min(5, numRating));
 
-    // STRICTEMENT les 5 champs voulus (aucun "id", aucun "nom")
+    // STRICTEMENT les 5 champs voulus (horodatage généré côté serveur)
     const newDemand = {
-      name: (name || "Client").trim(),
-      contact: typeof contact === "string" ? contact.trim() : "",
-      description: typeof description === "string" ? description.trim() : "",
+      name: cleanName,
+      contact: cleanContact,
+      description: cleanDescription,
       rating: Number(safeRating.toFixed(1)),
-      timeSent: timeSent || new Date().toISOString(),
+      timeSent: new Date().toISOString(),
     };
 
     demands.push(newDemand);
 
     fs.writeFileSync(demandsFilePath, JSON.stringify(demands, null, 2), "utf-8");
-
-    console.log("Demande d'avis enregistrée dans demandesavis.json:", newDemand);
 
     return res.status(201).json({
       success: true,
@@ -72,40 +96,50 @@ router.post("/", (req, res) => {
       demand: newDemand,
     });
   } catch (err) {
-    console.error("Erreur enregistrement demande avis:", err);
+    console.error("Erreur enregistrement demande avis:", err.message);
     return res.status(500).json({
       success: false,
-      message: "Erreur lors de l'enregistrement dans le JSON",
+      message: "Erreur lors de l'enregistrement de la demande.",
     });
   }
 });
 
 // ============================================================
-// 4. POST /demandeavis/delete - Deletes from demandesavis.json (PROTECTED)
+// 3. POST /demandeavis/delete - Deletes from demandesavis.json (PROTECTED)
 // ============================================================
 router.post("/delete", requireAdminAuth, (req, res) => {
   const { name, timeSent, creationDate, date, contact, description } = req.body || {};
 
   try {
+    const targetName = typeof name === "string" ? name.trim().toLowerCase() : "";
+    const effectiveDate =
+      typeof (timeSent || creationDate || date) === "string"
+        ? timeSent || creationDate || date
+        : "";
+    const targetDesc = typeof description === "string" ? description.trim() : "";
+    const targetContact = typeof contact === "string" ? contact.trim() : "";
+
     const demands = readJsonFile(demandsFilePath);
 
     const updatedDemands = demands.filter((d) => {
-      const dName = (d.name || "").trim().toLowerCase();
-      const targetName = (name || "").trim().toLowerCase();
-      const nameMatches = dName && targetName && dName === targetName;
+      const dName = typeof d.name === "string" ? d.name.trim().toLowerCase() : "";
+      const nameMatches = Boolean(dName && targetName && dName === targetName);
 
-      const effectiveDate = timeSent || creationDate || date;
-      const dateMatches =
-        effectiveDate && (d.timeSent === effectiveDate || d.creationDate === effectiveDate || d.date === effectiveDate);
+      const dateMatches = Boolean(
+        effectiveDate &&
+          (d.timeSent === effectiveDate || d.creationDate === effectiveDate || d.date === effectiveDate)
+      );
 
-      const descMatches =
-        description && d.description && d.description.trim() === description.trim();
+      const descMatches = Boolean(
+        targetDesc && typeof d.description === "string" && d.description.trim() === targetDesc
+      );
 
-      const contactMatches =
-        contact && d.contact && d.contact.trim() === contact.trim();
+      const contactMatches = Boolean(
+        targetContact && typeof d.contact === "string" && d.contact.trim() === targetContact
+      );
 
       if (nameMatches && (dateMatches || descMatches || contactMatches)) return false;
-      if (nameMatches && !effectiveDate && !description) return false;
+      if (nameMatches && !effectiveDate && !targetDesc) return false;
 
       return true;
     });
@@ -118,7 +152,7 @@ router.post("/delete", requireAdminAuth, (req, res) => {
       remainingCount: updatedDemands.length,
     });
   } catch (err) {
-    console.error("Erreur suppression demande:", err);
+    console.error("Erreur suppression demande:", err.message);
     return res.status(500).json({
       success: false,
       message: "Erreur lors de la suppression de la demande",

@@ -14,7 +14,13 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { clearAdminSession, getAdminToken } from "../shared/adminApi";
+import {
+  clearAdminSession,
+  getAdminHeaders,
+  getAdminToken,
+  getAdminUser,
+  parseJsonResponse,
+} from "../shared/adminApi";
 
 const NAVIGATION = [
   {
@@ -62,7 +68,29 @@ export default function AdminLayout() {
     const token = getAdminToken();
     if (!token) {
       navigate("/admin/login", { replace: true });
+      return;
     }
+
+    let cancelled = false;
+    fetch("/api/admin/verify", {
+      method: "GET",
+      headers: getAdminHeaders(),
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        const data = await parseJsonResponse(res);
+        if (!cancelled && (!res.ok || !data?.success)) {
+          clearAdminSession();
+          navigate("/admin/login", { replace: true });
+        }
+      })
+      .catch(() => {
+        // Keep current view during transient network hiccups; protected mutations still validate server-side.
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [navigate]);
 
   useEffect(() => {
@@ -83,7 +111,18 @@ export default function AdminLayout() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const headers = getAdminHeaders();
+    try {
+      if (headers.Authorization) {
+        await fetch("/api/admin/logout", {
+          method: "POST",
+          headers,
+        });
+      }
+    } catch {
+      // Proceed to clear local session even if server is unreachable
+    }
     clearAdminSession();
     setMobileMenuOpen(false);
     setProfileOpen(false);
@@ -101,9 +140,7 @@ export default function AdminLayout() {
     navigate(path);
   };
 
-  const adminName =
-    (typeof window !== "undefined" && localStorage.getItem("admin_user")) ||
-    "Administrateur";
+  const adminName = getAdminUser() || "Administrateur";
 
   const adminInitial = adminName.trim().charAt(0).toUpperCase() || "A";
 

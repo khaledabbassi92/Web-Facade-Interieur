@@ -8,8 +8,40 @@ const { requireAdminAuth } = require("./admin");
 
 const router = express.Router();
 
-const projectsDirectory = path.join(__dirname, "projects");
+const projectsDirectory = path.resolve(__dirname, "projects");
 const mediaConfigPath = path.join(__dirname, "..", "media.json");
+
+const ALLOWED_MEDIA_EXTENSIONS = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".avif",
+  ".gif",
+  ".mp4",
+  ".webm",
+  ".mov",
+  ".m4v",
+]);
+
+const ALLOWED_MEDIA_MIME_PREFIXES = ["image/", "video/"];
+const BLOCKED_MEDIA_MIMES = new Set(["image/svg+xml"]);
+
+function isSafeMediaFilename(filename) {
+  if (typeof filename !== "string" || !filename.trim()) return false;
+  const cleanName = path.basename(filename);
+  const ext = path.extname(cleanName).toLowerCase();
+  return ALLOWED_MEDIA_EXTENSIONS.has(ext);
+}
+
+function resolveProjectFile(filename) {
+  if (typeof filename !== "string" || !filename.trim()) return null;
+  const cleanName = path.basename(filename);
+  if (cleanName === "." || cleanName === "..") return null;
+  const resolved = path.resolve(projectsDirectory, cleanName);
+  if (!resolved.startsWith(projectsDirectory + path.sep)) return null;
+  return { cleanName, resolved };
+}
 
 if (!fs.existsSync(projectsDirectory)) {
   fs.mkdirSync(projectsDirectory, { recursive: true });
@@ -31,13 +63,10 @@ function createMediaUrl(filename) {
 }
 
 function checkFileExists(filename) {
-  if (!filename) return false;
-
+  const target = resolveProjectFile(filename);
+  if (!target) return false;
   try {
-    const cleanName = path.basename(filename);
-    const filePath = path.join(projectsDirectory, cleanName);
-
-    return fs.existsSync(filePath);
+    return fs.existsSync(target.resolved);
   } catch {
     return false;
   }
@@ -352,20 +381,25 @@ router.get("/gallery/facade", (req, res) => {
 // SERVE MEDIA FILE (PUBLIC)
 router.get("/file/:filename", (req, res) => {
   try {
-    const filename = path.basename(req.params.filename);
-    const filePath = path.join(projectsDirectory, filename);
-
-    if (!fs.existsSync(filePath)) {
+    const target = resolveProjectFile(req.params.filename);
+    if (!target || !isSafeMediaFilename(target.cleanName)) {
       return res.status(404).json({
         success: false,
         message: "Média introuvable.",
-        filename,
       });
     }
 
-    return res.sendFile(filePath);
+    if (!fs.existsSync(target.resolved)) {
+      return res.status(404).json({
+        success: false,
+        message: "Média introuvable.",
+      });
+    }
+
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.sendFile(target.resolved);
   } catch (err) {
-    console.error("❌ GET file error:", err);
+    console.error("❌ GET file error:", err.message);
 
     return res.status(500).json({
       success: false,
@@ -397,6 +431,27 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
+  limits: {
+    fileSize: 25 * 1024 * 1024, // 25 MB max per file
+    files: 15, // max 15 files per request
+  },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const mime = String(file.mimetype || "").toLowerCase();
+    const extAllowed = ALLOWED_MEDIA_EXTENSIONS.has(ext);
+    const mimeAllowed =
+      !BLOCKED_MEDIA_MIMES.has(mime) &&
+      ALLOWED_MEDIA_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix));
+
+    if (!extAllowed || !mimeAllowed) {
+      const error = new Error(
+        "Type de fichier non autorisé. Seules les images (JPG, PNG, WEBP, AVIF, GIF) et vidéos (MP4, WEBM, MOV, M4V) sont acceptées."
+      );
+      error.statusCode = 400;
+      return cb(error, false);
+    }
+    return cb(null, true);
+  },
 });
 
 // UPLOAD MEDIA (PROTECTED)
@@ -907,14 +962,16 @@ router.delete(
   requireAdminAuth,
   (req, res) => {
     try {
-      const filename =
-        path.basename(req.params.id);
+      const target = resolveProjectFile(req.params.id);
+      if (!target) {
+        return res.status(400).json({
+          success: false,
+          message: "Identifiant de média invalide.",
+        });
+      }
 
-      const filePath =
-        path.join(
-          projectsDirectory,
-          filename
-        );
+      const filename = target.cleanName;
+      const filePath = target.resolved;
 
       // 1. Delete file from disk
       if (fs.existsSync(filePath)) {
