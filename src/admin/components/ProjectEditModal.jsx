@@ -263,6 +263,7 @@ export default function ProjectEditModal({
                             file: coverFile,
                             title: title.trim(),
                             description: description.trim(),
+                            subimages,
                           })
                         }
                         className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3 text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer"

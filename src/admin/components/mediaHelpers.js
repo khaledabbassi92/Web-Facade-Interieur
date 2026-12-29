@@ -150,13 +150,15 @@ export function clampCrop(
   const safeContainerHeight = Math.max(containerHeight || 500, 50);
   const widthToHeightPercent = safeContainerWidth / safeContainerHeight / ratio;
   const minWidth = 12;
-  let newWidth = Math.max(minWidth, Number(width) || minWidth);
-
   const safeX = Number.isFinite(Number(x)) ? Number(x) : 50;
   const safeY = Number.isFinite(Number(y)) ? Number(y) : 50;
 
   const maxWidthByContainer = Math.min(100, 100 / (widthToHeightPercent || 1));
-  newWidth = Math.min(newWidth, Math.max(minWidth, maxWidthByContainer));
+  const safeMin = Math.min(minWidth, maxWidthByContainer);
+  const newWidth = Math.min(
+    Math.max(safeMin, Number(width) || safeMin),
+    maxWidthByContainer
+  );
   const newHeight = newWidth * widthToHeightPercent;
   const halfWidth = newWidth / 2;
   const halfHeight = newHeight / 2;

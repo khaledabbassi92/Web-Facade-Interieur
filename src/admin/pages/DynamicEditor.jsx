@@ -58,6 +58,7 @@ function clearHomepageSlotsCache() {
 
 export default function DynamicEditor() {
   const fileInputRef = useRef(null);
+  const selectedFilesRef = useRef([]);
 
   // Server state
   const [media, setMedia] = useState([]);
@@ -79,7 +80,8 @@ export default function DynamicEditor() {
   // UI feedback
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [openMenuId, setOpenMenuId] = useState(null);
+  const [openMenu, setOpenMenu] = useState(null); // { key, item, left, top?, bottom?, openUpward }
+  const [failedMedia, setFailedMedia] = useState(() => new Set());
 
   // Library modal state
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -178,6 +180,8 @@ export default function DynamicEditor() {
 
   const refreshAll = useCallback(async () => {
     setError("");
+    setOpenMenu(null);
+    setFailedMedia(new Set());
     await Promise.all([loadMedia(), loadSlots(), loadProjects()]);
   }, [loadMedia, loadSlots, loadProjects]);
 
@@ -186,10 +190,44 @@ export default function DynamicEditor() {
   }, [refreshAll]);
 
   useEffect(() => {
-    return () => {
-      selectedFiles.forEach((item) => URL.revokeObjectURL(item.preview));
-    };
+    selectedFilesRef.current = selectedFiles;
   }, [selectedFiles]);
+
+  useEffect(() => {
+    return () => {
+      selectedFilesRef.current.forEach((item) => URL.revokeObjectURL(item.preview));
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const closeOnScroll = (e) => {
+      if (e.target?.closest?.('[role="menu"]')) return;
+      setOpenMenu(null);
+    };
+    const close = () => setOpenMenu(null);
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
+    window.addEventListener("scroll", closeOnScroll, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
+
+  const markMediaFailed = (url) => {
+    if (!url) return;
+    setFailedMedia((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   // ============================================================
   // UPLOAD
@@ -220,22 +258,22 @@ export default function DynamicEditor() {
     if (!accepted.length) return;
     setSuccess("");
 
-    setSelectedFiles((prev) => {
-      const remainingSlots = Math.max(0, MAX_UPLOAD_FILES - prev.length);
-      const toAdd = accepted.slice(0, remainingSlots);
-      if (accepted.length > remainingSlots) {
-        setError(`Maximum ${MAX_UPLOAD_FILES} fichiers par envoi.`);
-      }
-      return [
-        ...prev,
-        ...toAdd.map((file) => ({
-          id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
-          file,
-          preview: URL.createObjectURL(file),
-          type: String(file.type || "").startsWith("video/") ? "video" : "image",
-        })),
-      ];
-    });
+    const remainingSlots = Math.max(0, MAX_UPLOAD_FILES - selectedFilesRef.current.length);
+    const toAdd = accepted.slice(0, remainingSlots);
+    if (accepted.length > remainingSlots) {
+      setError(`Maximum ${MAX_UPLOAD_FILES} fichiers par envoi.`);
+    }
+    if (!toAdd.length) return;
+
+    setSelectedFiles((prev) => [
+      ...prev,
+      ...toAdd.map((file) => ({
+        id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
+        file,
+        preview: URL.createObjectURL(file),
+        type: String(file.type || "").startsWith("video/") ? "video" : "image",
+      })),
+    ]);
   };
 
   const removeSelectedFile = (id) => {
@@ -284,7 +322,7 @@ export default function DynamicEditor() {
   // LIBRARY MODAL
   // ============================================================
   const openLibrary = (purpose = "browse", slotKey = null) => {
-    setOpenMenuId(null);
+    setOpenMenu(null);
     setLibraryPurpose(purpose);
     setLibraryTargetSlot(slotKey);
     setLibrarySearch("");
@@ -296,6 +334,7 @@ export default function DynamicEditor() {
 
   const closeLibrary = () => {
     if (isDeleting) return;
+    setOpenMenu(null);
     setLibraryOpen(false);
     setLibraryPurpose("browse");
     setLibraryTargetSlot(null);
@@ -308,7 +347,7 @@ export default function DynamicEditor() {
   const openSlotCropEditor = (item, slotKey, initialCrop = null) => {
     const slotMeta = HOMEPAGE_SLOTS[slotKey];
     if (!slotMeta || !item) return;
-    setOpenMenuId(null);
+    setOpenMenu(null);
     setError("");
     setSuccess("");
     const fileId = item.id || item.file || item.name;
@@ -325,7 +364,7 @@ export default function DynamicEditor() {
   };
 
   const openNewProjectCropEditor = (item) => {
-    setOpenMenuId(null);
+    setOpenMenu(null);
     setError("");
     setSuccess("");
     const fileId = item.id || item.file || item.name;
@@ -362,6 +401,7 @@ export default function DynamicEditor() {
       initialIndex: project.index,
       initialTitle: project.title || "",
       initialDescription: project.description || "",
+      initialSubimages: Array.isArray(project.subimages) ? [...project.subimages] : undefined,
       initialCrop: {
         x: project.x,
         y: project.y,
@@ -380,23 +420,27 @@ export default function DynamicEditor() {
 
     try {
       if (cropEditor.isPatchExistingProject) {
+        const patchBody = {
+          file: payload.file,
+          x: payload.x,
+          y: payload.y,
+          width: payload.width,
+          height: payload.height,
+          zoom: payload.zoom,
+          offsetX: payload.offsetX,
+          offsetY: payload.offsetY,
+          title: cropEditor.initialTitle,
+          description: cropEditor.initialDescription,
+        };
+        if (Array.isArray(cropEditor.initialSubimages)) {
+          patchBody.subimages = cropEditor.initialSubimages;
+        }
         const response = await fetch(
           `${API_URL}/api/media/gallery/${cropEditor.initialIndex}`,
           {
             method: "PATCH",
             headers: { "Content-Type": "application/json", ...getAdminHeaders() },
-            body: JSON.stringify({
-              file: payload.file,
-              x: payload.x,
-              y: payload.y,
-              width: payload.width,
-              height: payload.height,
-              zoom: payload.zoom,
-              offsetX: payload.offsetX,
-              offsetY: payload.offsetY,
-              title: cropEditor.initialTitle,
-              description: cropEditor.initialDescription,
-            }),
+            body: JSON.stringify(patchBody),
           }
         );
         const data = await parseJsonResponse(response);
@@ -671,6 +715,14 @@ export default function DynamicEditor() {
   const renderMediaPreview = (item) => {
     const type = getMediaType(item);
     const url = getMediaUrl(item);
+    if (!url || failedMedia.has(url)) {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-cream text-stone">
+          <FileImage size={20} className="text-stone-light" />
+          <span className="text-[10px]">Aperçu indisponible</span>
+        </div>
+      );
+    }
     if (type === "video") {
       return (
         <div className="relative h-full w-full bg-umber">
@@ -680,6 +732,7 @@ export default function DynamicEditor() {
             muted
             playsInline
             preload="metadata"
+            onError={() => markMediaFailed(url)}
           />
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-umber/30">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-umber/80 text-gold-bright border border-gold-bright/40">
@@ -696,23 +749,67 @@ export default function DynamicEditor() {
         referrerPolicy="no-referrer"
         className="block h-full w-full object-cover"
         loading="lazy"
+        onError={() => markMediaFailed(url)}
       />
     );
   };
 
-  const renderActionMenu = (item) => {
+  const toggleActionMenu = (e, item, menuKey) => {
+    e.stopPropagation();
+    if (openMenu?.key === menuKey) {
+      setOpenMenu(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 224; // w-56
+    const estimatedHeight = 230;
+    const padding = 12;
+
+    let left = rect.right - menuWidth;
+    if (left < padding) left = padding;
+    if (left + menuWidth > window.innerWidth - padding) {
+      left = Math.max(padding, window.innerWidth - menuWidth - padding);
+    }
+
+    const spaceBelow = window.innerHeight - rect.bottom - padding;
+    const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
+
+    setOpenMenu(
+      openUpward
+        ? {
+            key: menuKey,
+            item,
+            left,
+            bottom: Math.max(padding, window.innerHeight - rect.top + 6),
+            openUpward: true,
+          }
+        : {
+            key: menuKey,
+            item,
+            left,
+            top: Math.min(window.innerHeight - padding, rect.bottom + 6),
+            openUpward: false,
+          }
+    );
+  };
+
+  const renderFloatingActionMenu = () => {
+    if (!openMenu) return null;
+    const { item, left, top, bottom, openUpward } = openMenu;
     const isVideo = getMediaType(item) === "video";
     return (
       <>
         <div
-          className="fixed inset-0 z-40"
+          className="fixed inset-0 z-[240]"
           onClick={(e) => {
             e.stopPropagation();
-            setOpenMenuId(null);
+            setOpenMenu(null);
           }}
         />
         <div
-          className="absolute right-0 top-10 z-50 w-56 overflow-hidden rounded-sm border border-rule-strong bg-white py-1 shadow-xl"
+          role="menu"
+          style={openUpward ? { left, bottom } : { left, top }}
+          className="fixed z-[250] w-56 max-h-[calc(100vh-24px)] overflow-y-auto rounded-sm border border-rule-strong bg-white py-1 shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between border-b border-rule px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone">
@@ -723,6 +820,7 @@ export default function DynamicEditor() {
             <button
               key={slotMeta.key}
               type="button"
+              role="menuitem"
               onClick={() => openSlotCropEditor(item, slotMeta.key)}
               className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-umber transition hover:bg-cream hover:text-gold cursor-pointer"
             >
@@ -735,6 +833,7 @@ export default function DynamicEditor() {
           <div className="border-t border-rule my-1" />
           <button
             type="button"
+            role="menuitem"
             onClick={() => openNewProjectCropEditor(item)}
             className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-umber transition hover:bg-cream hover:text-gold cursor-pointer"
           >
@@ -750,6 +849,7 @@ export default function DynamicEditor() {
 
   const renderMediaCard = (item, inModal = false) => {
     const id = item.id || item.name;
+    const menuKey = inModal ? `modal:${id}` : `preview:${id}`;
     const type = getMediaType(item);
     const refs = usageMap.get(id) || [];
     const isPickMode =
@@ -779,7 +879,7 @@ export default function DynamicEditor() {
             : isPickMode
               ? "border-rule hover:border-gold cursor-pointer"
               : "border-rule hover:border-gold-border"
-        } ${isBulkDelete ? "cursor-pointer" : ""} ${openMenuId === id ? "z-30" : "z-10"}`}
+        } ${isBulkDelete ? "cursor-pointer" : ""} ${openMenu?.key === menuKey ? "z-30" : "z-10"}`}
       >
         <div className="relative aspect-[16/10] overflow-hidden rounded-t-sm bg-cream">
           {renderMediaPreview(item)}
@@ -825,7 +925,7 @@ export default function DynamicEditor() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setOpenMenuId(null);
+                  setOpenMenu(null);
                   setDeleteMediaTargets([item]);
                 }}
                 className="absolute bottom-2 left-2 z-20 flex h-7 w-7 items-center justify-center rounded-sm bg-umber/80 text-ivory transition hover:bg-rust cursor-pointer"
@@ -835,21 +935,21 @@ export default function DynamicEditor() {
                 <Trash2 size={13} />
               </button>
 
-              <div className="absolute right-2 top-2 z-20">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setOpenMenuId(openMenuId === id ? null : id);
-                  }}
-                  className="flex h-7 w-7 items-center justify-center rounded-sm bg-ivory/92 text-umber border border-rule/60 transition hover:bg-white hover:text-gold cursor-pointer"
-                  title="Assigner ce média"
-                  aria-label="Options du média"
-                >
-                  <MoreVertical size={14} />
-                </button>
-                {openMenuId === id && renderActionMenu(item)}
-              </div>
+              <button
+                type="button"
+                onClick={(e) => toggleActionMenu(e, item, menuKey)}
+                aria-haspopup="menu"
+                aria-expanded={openMenu?.key === menuKey}
+                className={`absolute right-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-sm border transition cursor-pointer ${
+                  openMenu?.key === menuKey
+                    ? "border-gold bg-white text-gold shadow-sm"
+                    : "border-rule/60 bg-ivory/92 text-umber hover:bg-white hover:text-gold"
+                }`}
+                title="Assigner ce média"
+                aria-label="Options du média"
+              >
+                <MoreVertical size={14} />
+              </button>
             </>
           )}
         </div>
@@ -990,21 +1090,34 @@ export default function DynamicEditor() {
                       <Loader2 size={18} className="animate-spin text-gold" />
                     </div>
                   ) : hasFile ? (
-                    type === "video" ? (
-                      <video
-                        src={getMediaUrl(slot.url || slot.file)}
-                        className="h-full w-full object-cover"
-                        muted
-                        playsInline
-                        preload="metadata"
-                      />
-                    ) : (
-                      <img
-                        src={getMediaUrl(slot.url || slot.file)}
-                        alt={slotMeta.label}
-                        className="h-full w-full object-cover"
-                      />
-                    )
+                    (() => {
+                      const slotUrl = getMediaUrl(slot.url || slot.file);
+                      if (!slotUrl || failedMedia.has(slotUrl)) {
+                        return (
+                          <div className="flex h-full flex-col items-center justify-center text-stone gap-1">
+                            <FileImage size={20} className="text-stone-light" />
+                            <span className="text-[11px]">Aperçu indisponible</span>
+                          </div>
+                        );
+                      }
+                      return type === "video" ? (
+                        <video
+                          src={slotUrl}
+                          className="h-full w-full object-cover"
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onError={() => markMediaFailed(slotUrl)}
+                        />
+                      ) : (
+                        <img
+                          src={slotUrl}
+                          alt={slotMeta.label}
+                          className="h-full w-full object-cover"
+                          onError={() => markMediaFailed(slotUrl)}
+                        />
+                      );
+                    })()
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center text-stone gap-1">
                       <ImageIcon size={20} className="text-stone-light" />
@@ -1128,27 +1241,40 @@ export default function DynamicEditor() {
                       className="relative aspect-[16/10] w-full bg-cream overflow-hidden text-left cursor-pointer"
                     >
                       {hasCover ? (
-                        coverType === "video" ? (
-                          <div className="relative h-full w-full bg-umber">
-                            <video
-                              src={getMediaUrl(project)}
-                              className="h-full w-full object-cover"
-                              muted
-                              playsInline
-                              preload="metadata"
-                            />
-                            <div className="absolute inset-0 flex items-center justify-center bg-umber/25">
-                              <Play size={16} className="text-gold-bright fill-gold-bright" />
+                        (() => {
+                          const coverUrl = getMediaUrl(project);
+                          if (!coverUrl || failedMedia.has(coverUrl)) {
+                            return (
+                              <div className="flex h-full w-full flex-col items-center justify-center text-stone">
+                                <FileImage size={22} className="text-gold/60" />
+                                <span className="mt-1 text-[11px]">Aperçu indisponible</span>
+                              </div>
+                            );
+                          }
+                          return coverType === "video" ? (
+                            <div className="relative h-full w-full bg-umber">
+                              <video
+                                src={coverUrl}
+                                className="h-full w-full object-cover"
+                                muted
+                                playsInline
+                                preload="metadata"
+                                onError={() => markMediaFailed(coverUrl)}
+                              />
+                              <div className="absolute inset-0 flex items-center justify-center bg-umber/25">
+                                <Play size={16} className="text-gold-bright fill-gold-bright" />
+                              </div>
                             </div>
-                          </div>
-                        ) : (
-                          <img
-                            src={getMediaUrl(project)}
-                            alt={project.title || `Réalisation ${project.index}`}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
-                        )
+                          ) : (
+                            <img
+                              src={coverUrl}
+                              alt={project.title || `Réalisation ${project.index}`}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                              onError={() => markMediaFailed(coverUrl)}
+                            />
+                          );
+                        })()
                       ) : (
                         <div className="flex h-full w-full flex-col items-center justify-center text-stone">
                           <FileImage size={22} className="text-gold/60" />
@@ -1742,6 +1868,8 @@ export default function DynamicEditor() {
           </div>
         </div>
       )}
+      {/* Floating Media Action Menu (rendered outside overflow-hidden cards/modals) */}
+      {renderFloatingActionMenu()}
     </div>
   );
 }
