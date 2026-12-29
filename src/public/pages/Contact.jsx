@@ -94,7 +94,7 @@ export default function Contact() {
   };
 
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
-  const mailtoHref = textData.email.trim() ? `mailto:${textData.email.trim()}` : null;
+  const gmailHref = textData.email.trim()\n    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`\n    : null;
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
@@ -209,9 +209,9 @@ export default function Contact() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
                     Courrier électronique
                   </p>
-                  {mailtoHref ? (
+                  {gmailHref ? (
                     <a
-                      href={mailtoHref}
+                      href={gmailHref} target="_blank" rel="noopener noreferrer"
                       className="mt-1.5 block break-all font-display text-2xl font-bold tracking-[-0.02em] text-umber transition-colors hover:text-gold sm:text-3xl"
                     >
                       {textData.email}
@@ -359,9 +359,9 @@ export default function Contact() {
                     <ArrowUpRight size={15} />
                   </a>
                 )}
-                {mailtoHref && (
+                {gmailHref && (
                   <a
-                    href={mailtoHref}
+                    href={gmailHref} target="_blank" rel="noopener noreferrer"
                     className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
                   >
                     <Mail size={15} strokeWidth={1.9} />
