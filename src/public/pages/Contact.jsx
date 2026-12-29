@@ -94,7 +94,9 @@ export default function Contact() {
   };
 
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
-  const gmailHref = textData.email.trim()\n    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`\n    : null;
+  const gmailHref = textData.email.trim()
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`
+    : null;
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
