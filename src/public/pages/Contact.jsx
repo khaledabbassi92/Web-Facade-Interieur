@@ -94,10 +94,16 @@ export default function Contact() {
   };
 
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
-  const mailtoHref = textData.email.trim() ? `mailto:${textData.email.trim()}` : null;
-  const gmailHref = textData.email.trim()
-    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`
+  const isMobileOrTablet =
+    typeof navigator !== "undefined" &&
+    (/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const emailHref = textData.email.trim()
+    ? isMobileOrTablet
+      ? `mailto:${textData.email.trim()}`
+      : `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`
     : null;
+  const emailTarget = isMobileOrTablet ? undefined : "_blank";
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
@@ -212,9 +218,11 @@ export default function Contact() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
                     Courrier électronique
                   </p>
-                  {mailtoHref ? (
+                  {emailHref ? (
                     <a
-                      href={mailtoHref}
+                      href={emailHref}
+                      target={emailTarget}
+                      rel={emailTarget ? "noopener noreferrer" : undefined}
                       className="mt-1.5 block break-all font-display text-2xl font-bold tracking-[-0.02em] text-umber transition-colors hover:text-gold sm:text-3xl"
                     >
                       {textData.email}
@@ -223,16 +231,6 @@ export default function Contact() {
                     <p className="mt-1.5 font-display text-3xl font-bold text-umber">—</p>
                   )}
                   <p className="mt-1 text-xs text-stone">Réponse sous 24h ouvrées</p>
-                  {gmailHref && (
-                    <a
-                      href={gmailHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-block text-xs font-medium text-gold underline underline-offset-4 hover:text-umber"
-                    >
-                      Ouvrir dans Gmail
-                    </a>
-                  )}
                 </div>
               </div>
 
@@ -372,24 +370,16 @@ export default function Contact() {
                     <ArrowUpRight size={15} />
                   </a>
                 )}
-                {mailtoHref && (
+                {emailHref && (
                   <a
-                    href={mailtoHref}
+                    href={emailHref}
+                    target={emailTarget}
+                    rel={emailTarget ? "noopener noreferrer" : undefined}
                     className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
                   >
                     <Mail size={15} strokeWidth={1.9} />
                     <span>Envoyer un e-mail</span>
                     <ArrowUpRight size={14} />
-                  </a>
-                )}
-                {gmailHref && (
-                  <a
-                    href={gmailHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-center text-xs font-medium text-stone underline underline-offset-4 transition-colors hover:text-gold"
-                  >
-                    Ouvrir dans Gmail
                   </a>
                 )}
                 <Link
