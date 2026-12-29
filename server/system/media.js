@@ -345,7 +345,7 @@ router.get("/gallery/facade", (req, res) => {
       }
 
       return item;
-    });
+    }).sort((a, b) => (Number(a.index) || 0) - (Number(b.index) || 0));
 
     if (modified) {
       if (!config.homepage) {
@@ -573,6 +573,54 @@ router.put(
   }
 );
 
+// CLEAR HOMEPAGE SLOT (PROTECTED)
+router.delete(
+  "/homepage-slots/:slot",
+  requireAdminAuth,
+  (req, res) => {
+    try {
+      const slotName = req.params.slot;
+
+      if (!HOMEPAGE_SLOTS.includes(slotName)) {
+        return res.status(400).json({
+          success: false,
+          message: "Slot invalide.",
+        });
+      }
+
+      const config = readMediaConfig();
+      if (!config.homepage) {
+        config.homepage = {
+          banner: null,
+          introduction: null,
+          finale: null,
+          gallery: { facades: [] },
+        };
+      }
+
+      config.homepage[slotName] = null;
+
+      if (!writeMediaConfig(config)) {
+        return res.status(500).json({
+          success: false,
+          message: "Impossible de vider l'emplacement.",
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Emplacement vidé.",
+      });
+    } catch (err) {
+      console.error("❌ DELETE slot error:", err.message);
+      return res.status(500).json({
+        success: false,
+        message: "Erreur suppression de l'emplacement.",
+      });
+    }
+  }
+);
+
 // UPDATE FACADE GALLERY (PROTECTED)
 router.put(
   "/gallery/facade",
@@ -649,16 +697,16 @@ router.put(
 
       const item = {
         file: cleanFile,
-        title: title || "",
-        description: description || "",
+        title: typeof title === "string" ? title.trim().slice(0, 120) : "",
+        description: typeof description === "string" ? description.trim().slice(0, 1500) : "",
         index: targetIndex,
-        x: Number(x) || 50,
-        y: Number(y) || 50,
-        width: Number(width) || 60,
-        height: Number(height) || 45,
-        zoom: Number(zoom) || 1.6667,
-        offsetX: Number(offsetX) || 0,
-        offsetY: Number(offsetY) || 0,
+        x: Number.isFinite(Number(x)) ? Number(x) : 50,
+        y: Number.isFinite(Number(y)) ? Number(y) : 50,
+        width: Number.isFinite(Number(width)) && Number(width) > 0 ? Number(width) : 70,
+        height: Number.isFinite(Number(height)) && Number(height) > 0 ? Number(height) : 43.75,
+        zoom: Number.isFinite(Number(zoom)) && Number(zoom) > 0 ? Number(zoom) : 1.4286,
+        offsetX: Number.isFinite(Number(offsetX)) ? Number(offsetX) : 0,
+        offsetY: Number.isFinite(Number(offsetY)) ? Number(offsetY) : 0,
         subimages: existingSubimages,
       };
 
@@ -951,6 +999,266 @@ router.delete(
         success: false,
         message:
           "Erreur suppression galerie.",
+      });
+    }
+  }
+);
+
+// REORDER GALLERY PROJECTS (PROTECTED)
+router.put(
+  "/gallery/order",
+  requireAdminAuth,
+  (req, res) => {
+    try {
+      const { order } = req.body || {};
+      if (!Array.isArray(order) || !order.length) {
+        return res.status(400).json({
+          success: false,
+          message: "Ordre invalide.",
+        });
+      }
+
+      const config = readMediaConfig();
+      const facades = Array.isArray(config.homepage?.gallery?.facades)
+        ? [...config.homepage.gallery.facades]
+        : [];
+
+      if (!facades.length) {
+        return res.status(404).json({
+          success: false,
+          message: "Aucune réalisation à réorganiser.",
+        });
+      }
+
+      const byIndex = new Map(facades.map((f) => [Number(f.index), f]));
+      const reordered = [];
+      const seen = new Set();
+
+      for (const rawIdx of order) {
+        const idx = Number(rawIdx);
+        if (byIndex.has(idx) && !seen.has(idx)) {
+          reordered.push(byIndex.get(idx));
+          seen.add(idx);
+        }
+      }
+
+      // Append any remaining items not listed in order so no data is ever lost.
+      facades
+        .sort((a, b) => (Number(a.index) || 0) - (Number(b.index) || 0))
+        .forEach((f) => {
+          const idx = Number(f.index);
+          if (!seen.has(idx)) {
+            reordered.push(f);
+            seen.add(idx);
+          }
+        });
+
+      const normalized = reordered.map((item, pos) => ({
+        ...item,
+        index: pos + 1,
+      }));
+
+      if (!config.homepage) config.homepage = {};
+      if (!config.homepage.gallery) config.homepage.gallery = {};
+      config.homepage.gallery.facades = normalized;
+
+      if (!writeMediaConfig(config)) {
+        return res.status(500).json({
+          success: false,
+          message: "Impossible de réorganiser la galerie.",
+        });
+      }
+
+      return res.json({
+        success: true,
+        facades: normalized,
+      });
+    } catch (err) {
+      console.error("❌ PUT gallery order error:", err.message);
+      return res.status(500).json({
+        success: false,
+        message: "Erreur lors de la réorganisation.",
+      });
+    }
+  }
+);
+
+// UPDATE SINGLE GALLERY PROJECT (PROTECTED) - EXPLICIT CRUD (NO BLIND TOGGLING)
+router.patch(
+  "/gallery/:index",
+  requireAdminAuth,
+  (req, res) => {
+    try {
+      const targetIndex = Number(req.params.index);
+      if (!Number.isInteger(targetIndex) || targetIndex < 1) {
+        return res.status(400).json({
+          success: false,
+          message: "Index invalide.",
+        });
+      }
+
+      const config = readMediaConfig();
+      const facades = Array.isArray(config.homepage?.gallery?.facades)
+        ? [...config.homepage.gallery.facades]
+        : [];
+
+      const existingIdx = facades.findIndex((f) => Number(f.index) === targetIndex);
+      if (existingIdx === -1) {
+        return res.status(404).json({
+          success: false,
+          message: `Réalisation #${targetIndex} introuvable.`,
+        });
+      }
+
+      const current = facades[existingIdx];
+      const body = req.body || {};
+      const updated = { ...current };
+
+      if (typeof body.title === "string") {
+        updated.title = body.title.trim().slice(0, 120);
+      }
+
+      if (typeof body.description === "string") {
+        updated.description = body.description.trim().slice(0, 1500);
+      }
+
+      if (body.file !== undefined) {
+        if (!body.file) {
+          return res.status(400).json({
+            success: false,
+            message: "Fichier de couverture manquant.",
+          });
+        }
+        const targetFile = resolveProjectFile(body.file);
+        if (!targetFile || !checkFileExists(targetFile.cleanName)) {
+          return res.status(404).json({
+            success: false,
+            message: "Le fichier de couverture n'existe pas sur le serveur.",
+          });
+        }
+        updated.file = targetFile.cleanName;
+      }
+
+      ["x", "y", "width", "height", "zoom", "offsetX", "offsetY"].forEach((key) => {
+        if (body[key] !== undefined && Number.isFinite(Number(body[key]))) {
+          updated[key] = Number(body[key]);
+        }
+      });
+
+      if (Array.isArray(body.subimages)) {
+        const seen = new Set();
+        const validSubimages = [];
+        for (const rawSub of body.subimages) {
+          const targetSub = resolveProjectFile(rawSub);
+          if (
+            targetSub &&
+            !seen.has(targetSub.cleanName) &&
+            checkFileExists(targetSub.cleanName)
+          ) {
+            seen.add(targetSub.cleanName);
+            validSubimages.push(targetSub.cleanName);
+          }
+        }
+        updated.subimages = validSubimages;
+      }
+
+      facades[existingIdx] = updated;
+      config.homepage.gallery.facades = facades;
+
+      if (!writeMediaConfig(config)) {
+        return res.status(500).json({
+          success: false,
+          message: "Impossible d'enregistrer les modifications.",
+        });
+      }
+
+      return res.json({
+        success: true,
+        facade: {
+          ...updated,
+          url: updated.file ? createMediaUrl(updated.file) : null,
+          subimagesUrls: (updated.subimages || []).map((s) => createMediaUrl(s)),
+        },
+        message: `Réalisation #${targetIndex} mise à jour.`,
+      });
+    } catch (err) {
+      console.error("❌ PATCH gallery error:", err.message);
+      return res.status(500).json({
+        success: false,
+        message: "Erreur mise à jour réalisation.",
+      });
+    }
+  }
+);
+
+// BATCH DELETE RAW MEDIA FILES (PROTECTED) - CASCADES & SCRUBS ALL REFERENCES
+router.post(
+  "/batch-delete",
+  requireAdminAuth,
+  (req, res) => {
+    try {
+      const { ids } = req.body || {};
+      if (!Array.isArray(ids) || !ids.length) {
+        return res.status(400).json({
+          success: false,
+          message: "Aucun média sélectionné.",
+        });
+      }
+
+      const deletedNames = new Set();
+      for (const rawId of ids.slice(0, 50)) {
+        const target = resolveProjectFile(rawId);
+        if (!target) continue;
+        if (fs.existsSync(target.resolved)) {
+          fs.unlinkSync(target.resolved);
+        }
+        deletedNames.add(target.cleanName);
+      }
+
+      const config = readMediaConfig();
+      let modified = false;
+
+      if (config.homepage) {
+        for (const slot of HOMEPAGE_SLOTS) {
+          if (config.homepage[slot] && deletedNames.has(config.homepage[slot].file)) {
+            config.homepage[slot] = null;
+            modified = true;
+          }
+        }
+
+        if (Array.isArray(config.homepage.gallery?.facades)) {
+          config.homepage.gallery.facades = config.homepage.gallery.facades.map((f) => {
+            let updated = { ...f };
+            if (deletedNames.has(updated.file)) {
+              updated.file = null;
+              modified = true;
+            }
+            if (Array.isArray(updated.subimages)) {
+              const filtered = updated.subimages.filter((sub) => !deletedNames.has(sub));
+              if (filtered.length !== updated.subimages.length) {
+                updated.subimages = filtered;
+                modified = true;
+              }
+            }
+            return updated;
+          });
+        }
+      }
+
+      if (modified) {
+        writeMediaConfig(config);
+      }
+
+      return res.json({
+        success: true,
+        deletedCount: deletedNames.size,
+        message: `${deletedNames.size} média(s) supprimé(s) et références nettoyées.`,
+      });
+    } catch (err) {
+      console.error("❌ POST batch-delete media error:", err.message);
+      return res.status(500).json({
+        success: false,
+        message: "Erreur lors de la suppression multiple.",
       });
     }
   }

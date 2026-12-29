@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
+  Crop,
+  Edit3,
   FileImage,
   Film,
   Image as ImageIcon,
-  Layers,
   Loader2,
   Maximize2,
   MoreVertical,
-  Move,
   Play,
-  PlusCircle,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -26,236 +28,229 @@ import {
   getAdminToken,
   parseJsonResponse,
 } from "../../shared/adminApi";
+import CropEditorModal from "../components/CropEditorModal";
+import ProjectEditModal from "../components/ProjectEditModal";
+import {
+  ALLOWED_ACCEPT,
+  API_URL,
+  GALLERY_ASPECT_RATIO,
+  GALLERY_RATIO_LABEL,
+  HOMEPAGE_SLOTS,
+  MAX_UPLOAD_FILES,
+  MAX_UPLOAD_SIZE_BYTES,
+  buildMediaUsageMap,
+  getMediaType,
+  getMediaUrl,
+  isAllowedUploadFile,
+} from "../components/mediaHelpers";
 
-const API_URL = "";
+const SLOTS_CACHE_KEY = "mira_interieur_slots_v1";
 
-const HOMEPAGE_SLOTS = {
-  banner: {
-    label: "Bannière",
-    endpoint: "/api/media/homepage-slots/banner",
-    ratio: 2,
-  },
-  introduction: {
-    label: "Introduction",
-    endpoint: "/api/media/homepage-slots/introduction",
-    ratio: 2,
-  },
-  finale: {
-    label: "Finale",
-    endpoint: "/api/media/homepage-slots/finale",
-    ratio: 2,
-  },
-};
+function clearHomepageSlotsCache() {
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem(SLOTS_CACHE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
 
 export default function DynamicEditor() {
   const fileInputRef = useRef(null);
-  const editorMediaRef = useRef(null);
 
-  const [selectedFiles, setSelectedFiles] = useState([]);
+  // Server state
   const [media, setMedia] = useState([]);
-  const [isUploading, setIsUploading] = useState(false);
+  const [homepageSlots, setHomepageSlots] = useState({
+    banner: null,
+    introduction: null,
+    finale: null,
+  });
+  const [projects, setProjects] = useState([]);
   const [isLoadingMedia, setIsLoadingMedia] = useState(true);
+  const [isLoadingSlots, setIsLoadingSlots] = useState(true);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+
+  // Upload state
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [isUploading, setIsUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+
+  // UI feedback
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [mediaLibraryOpen, setMediaLibraryOpen] = useState(false);
-  const [showAllInLibrary, setShowAllInLibrary] = useState(false);
-  const [mediaSearch, setMediaSearch] = useState("");
-  const [mediaTypeFilter, setMediaTypeFilter] = useState("all");
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [mediaEditor, setMediaEditor] = useState(null);
-  const [isSavingMedia, setIsSavingMedia] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  // Library modal state
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryPurpose, setLibraryPurpose] = useState("browse"); // "browse" | "pick_slot" | "pick_new_project" | "bulk_delete"
+  const [libraryTargetSlot, setLibraryTargetSlot] = useState(null);
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [libraryFilter, setLibraryFilter] = useState("all"); // "all" | "image" | "video" | "used" | "unused"
+  const [showAllInLibrary, setShowAllInLibrary] = useState(false);
+  const [selectedMediaIds, setSelectedMediaIds] = useState([]);
+
+  // Editor & confirmation modals
+  const [cropEditor, setCropEditor] = useState(null);
+  const [isSavingCrop, setIsSavingCrop] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
+  const [isSavingProject, setIsSavingProject] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
+  const [deleteMediaTargets, setDeleteMediaTargets] = useState(null); // array of media items
+  const [deleteProjectTarget, setDeleteProjectTarget] = useState(null);
+  const [clearSlotTarget, setClearSlotTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isDraggingCrop, setIsDraggingCrop] = useState(false);
 
-  const [manageLibraryMode, setManageLibraryMode] = useState(false);
-  const [manageTab, setManageTab] = useState("assign");
-  const [selectedLibraryItems, setSelectedLibraryItems] = useState([]);
-  const [libraryIndex, setLibraryIndex] = useState("");
-  const [isApplyingLibrary, setIsApplyingLibrary] = useState(false);
+  const usageMap = useMemo(
+    () => buildMediaUsageMap(homepageSlots, projects),
+    [homepageSlots, projects]
+  );
 
-  const [existingProjects, setExistingProjects] = useState([]);
-  const [isLoadingProjects, setIsLoadingProjects] = useState(false);
-  const [selectedDeleteIndices, setSelectedDeleteIndices] = useState([]);
-  const [isDeletingProjects, setIsDeletingProjects] = useState(false);
+  const requireToken = () => {
+    const token = getAdminToken();
+    if (!token) {
+      setError("Session administrateur introuvable. Veuillez vous reconnecter.");
+      return false;
+    }
+    return true;
+  };
 
-  const [mediaCrop, setMediaCrop] = useState({
-    x: 50,
-    y: 50,
-    width: 60,
-    height: 45,
-  });
-  const [galleryTitle, setGalleryTitle] = useState("");
-  const [galleryDescription, setGalleryDescription] = useState("");
-  const [galleryIndex, setGalleryIndex] = useState("");
-
-  const getMediaType = useCallback((item) => {
-    if (!item) return "unknown";
-    if (item.type === "image" || item.type === "video") return item.type;
-    if (item.mimeType?.startsWith("image/")) return "image";
-    if (item.mimeType?.startsWith("video/")) return "video";
-    const name = (
-      item.name ||
-      item.originalName ||
-      item.filename ||
-      item.id ||
-      item.file ||
-      ""
-    ).toLowerCase();
-    if (
-      [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".svg"].some(
-        (ext) => name.endsWith(ext)
-      )
-    )
-      return "image";
-    if (
-      [".mp4", ".webm", ".mov", ".m4v", ".avi", ".mkv"].some((ext) =>
-        name.endsWith(ext)
-      )
-    )
-      return "video";
-    return "image";
-  }, []);
-
-  const getMediaUrl = useCallback((item) => {
-    const raw =
-      typeof item === "string"
-        ? item
-        : item?.url ||
-          item?.file ||
-          item?.filename ||
-          item?.path ||
-          item?.id ||
-          "";
-    if (!raw) return "";
-    if (
-      raw.startsWith("http://") ||
-      raw.startsWith("https://") ||
-      raw.startsWith("blob:") ||
-      raw.startsWith("data:")
-    )
-      return raw;
-    if (raw.startsWith("/api/")) return `${API_URL}${raw}`;
-    return `${API_URL}/api/media/file/${encodeURIComponent(raw)}`;
-  }, []);
+  const handleAuthError = (response) => {
+    if (response.status === 401) {
+      clearAdminSession();
+      throw new Error("Session administrateur expirée. Veuillez vous reconnecter.");
+    }
+  };
 
   const loadMedia = useCallback(async () => {
     setIsLoadingMedia(true);
-    setError("");
     try {
-      const response = await fetch(`${API_URL}/api/media`);
+      const response = await fetch(`${API_URL}/api/media`, { cache: "no-store" });
       const data = await parseJsonResponse(response);
-
-      let list = [];
       if (response.ok && data.success && Array.isArray(data.media)) {
-        list = data.media;
-      } else if (Array.isArray(data)) {
-        list = data;
-      } else if (Array.isArray(data?.data)) {
-        list = data.data;
-      } else if (Array.isArray(data?.files)) {
-        list = data.files;
+        setMedia(data.media);
       } else if (!response.ok) {
-        setError(data?.message || "Impossible de charger les médias.");
+        setError(data?.message || "Impossible de charger la médiathèque.");
       }
-
-      setMedia(list);
-    } catch (err) {
-      console.error("Fetch media error:", err);
+    } catch {
       setError("Erreur de chargement des médias.");
     } finally {
       setIsLoadingMedia(false);
     }
   }, []);
 
-  const loadExistingProjects = useCallback(async () => {
+  const loadSlots = useCallback(async () => {
+    setIsLoadingSlots(true);
+    try {
+      const response = await fetch(`${API_URL}/api/media/homepage-slots`, {
+        cache: "no-store",
+      });
+      const data = await parseJsonResponse(response);
+      if (response.ok && data.success && data.slots) {
+        setHomepageSlots({
+          banner: data.slots.banner || null,
+          introduction: data.slots.introduction || null,
+          finale: data.slots.finale || null,
+        });
+      }
+    } catch {
+      // Keep current slots on transient error
+    } finally {
+      setIsLoadingSlots(false);
+    }
+  }, []);
+
+  const loadProjects = useCallback(async () => {
     setIsLoadingProjects(true);
     try {
-      const response = await fetch(`${API_URL}/api/media/gallery/facade`);
+      const response = await fetch(`${API_URL}/api/media/gallery/facade`, {
+        cache: "no-store",
+      });
       const data = await parseJsonResponse(response);
-      setExistingProjects(Array.isArray(data.facades) ? data.facades : []);
-    } catch (err) {
-      console.error("Fetch projects error:", err);
+      const list = Array.isArray(data.facades) ? data.facades : [];
+      setProjects([...list].sort((a, b) => (Number(a.index) || 0) - (Number(b.index) || 0)));
+    } catch {
+      // Keep current projects on transient error
     } finally {
       setIsLoadingProjects(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadMedia();
-    loadExistingProjects();
-  }, [loadMedia, loadExistingProjects]);
-
-  const handleFiles = (files) => {
-    const validFiles = Array.from(files).filter(
-      (file) => file.type.startsWith("image/") || file.type.startsWith("video/")
-    );
-    if (!validFiles.length) {
-      setError("Veuillez sélectionner des images ou des vidéos.");
-      return;
-    }
+  const refreshAll = useCallback(async () => {
     setError("");
+    await Promise.all([loadMedia(), loadSlots(), loadProjects()]);
+  }, [loadMedia, loadSlots, loadProjects]);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    return () => {
+      selectedFiles.forEach((item) => URL.revokeObjectURL(item.preview));
+    };
+  }, [selectedFiles]);
+
+  // ============================================================
+  // UPLOAD
+  // ============================================================
+  const handleFiles = (fileList) => {
+    const incoming = Array.from(fileList || []);
+    if (!incoming.length) return;
+
+    const rejected = [];
+    const accepted = [];
+
+    for (const file of incoming) {
+      if (!isAllowedUploadFile(file)) {
+        rejected.push(`${file.name} (format non autorisé)`);
+      } else if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+        rejected.push(`${file.name} (> 25 Mo)`);
+      } else {
+        accepted.push(file);
+      }
+    }
+
+    if (rejected.length > 0) {
+      setError(`Fichier(s) ignoré(s) : ${rejected.slice(0, 3).join(", ")}.`);
+    } else {
+      setError("");
+    }
+
+    if (!accepted.length) return;
     setSuccess("");
-    setSelectedFiles((prev) => [
-      ...prev,
-      ...validFiles.map((file) => ({
-        id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
-        file,
-        preview: URL.createObjectURL(file),
-        type: file.type.startsWith("video/") ? "video" : "image",
-      })),
-    ]);
-  };
 
-  const handleFileInput = (event) => {
-    if (event.target.files) handleFiles(event.target.files);
-    event.target.value = "";
-  };
-
-  const handleDragOver = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setDragActive(true);
-  };
-
-  const handleDragLeave = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setDragActive(false);
-  };
-
-  const handleDrop = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setDragActive(false);
-    if (event.dataTransfer.files) handleFiles(event.dataTransfer.files);
+    setSelectedFiles((prev) => {
+      const remainingSlots = Math.max(0, MAX_UPLOAD_FILES - prev.length);
+      const toAdd = accepted.slice(0, remainingSlots);
+      if (accepted.length > remainingSlots) {
+        setError(`Maximum ${MAX_UPLOAD_FILES} fichiers par envoi.`);
+      }
+      return [
+        ...prev,
+        ...toAdd.map((file) => ({
+          id: `${file.name}-${file.size}-${Date.now()}-${Math.random()}`,
+          file,
+          preview: URL.createObjectURL(file),
+          type: String(file.type || "").startsWith("video/") ? "video" : "image",
+        })),
+      ];
+    });
   };
 
   const removeSelectedFile = (id) => {
     setSelectedFiles((prev) => {
-      const item = prev.find((file) => file.id === id);
+      const item = prev.find((f) => f.id === id);
       if (item) URL.revokeObjectURL(item.preview);
-      return prev.filter((file) => file.id !== id);
+      return prev.filter((f) => f.id !== id);
     });
   };
 
-  const handleUpload = async (event) => {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    if (!selectedFiles.length || isUploading) return;
+  const handleUpload = async () => {
+    if (!selectedFiles.length || isUploading || !requireToken()) return;
 
     setError("");
     setSuccess("");
-
-    const token = getAdminToken();
-    if (!token) {
-      setError("Session administrateur introuvable. Veuillez vous reconnecter.");
-      return;
-    }
-
     setIsUploading(true);
 
     try {
@@ -269,763 +264,413 @@ export default function DynamicEditor() {
       });
 
       const data = await parseJsonResponse(response);
-
-      if (response.status === 401) {
-        clearAdminSession();
-        throw new Error(
-          "Session administrateur invalide. Veuillez vous reconnecter."
-        );
-      }
-
+      handleAuthError(response);
       if (!response.ok || !data.success) {
         throw new Error(data?.message || `Erreur HTTP ${response.status}`);
       }
 
       selectedFiles.forEach((item) => URL.revokeObjectURL(item.preview));
       setSelectedFiles([]);
-      setSuccess(data.message || "Médias importés avec succès.");
-
+      setSuccess(`${data.media?.length || 0} média(s) importé(s) avec succès.`);
       await loadMedia();
     } catch (err) {
-      console.error("Upload error:", err);
       setError(err.message || "Impossible d'importer les médias.");
     } finally {
       setIsUploading(false);
     }
   };
 
-  useEffect(() => {
-    return () => {
-      selectedFiles.forEach((item) => URL.revokeObjectURL(item.preview));
-    };
-  }, [selectedFiles]);
-
-  const openMediaLibrary = (e) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+  // ============================================================
+  // LIBRARY MODAL
+  // ============================================================
+  const openLibrary = (purpose = "browse", slotKey = null) => {
     setOpenMenuId(null);
+    setLibraryPurpose(purpose);
+    setLibraryTargetSlot(slotKey);
+    setLibrarySearch("");
+    setLibraryFilter("all");
     setShowAllInLibrary(false);
-    setMediaSearch("");
-    setMediaTypeFilter("all");
-    setManageLibraryMode(false);
-    setMediaLibraryOpen(true);
+    setSelectedMediaIds([]);
+    setLibraryOpen(true);
   };
 
-  const openManageLibrary = (e, initialTab = "assign") => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+  const closeLibrary = () => {
+    if (isDeleting) return;
+    setLibraryOpen(false);
+    setLibraryPurpose("browse");
+    setLibraryTargetSlot(null);
+    setSelectedMediaIds([]);
+  };
+
+  // ============================================================
+  // HOMEPAGE SLOTS & CROP EDITOR
+  // ============================================================
+  const openSlotCropEditor = (item, slotKey, initialCrop = null) => {
+    const slotMeta = HOMEPAGE_SLOTS[slotKey];
+    if (!slotMeta || !item) return;
     setOpenMenuId(null);
     setError("");
     setSuccess("");
-    setSelectedLibraryItems([]);
-    setLibraryIndex("");
-    setSelectedDeleteIndices([]);
-    setShowAllInLibrary(false);
-    setManageLibraryMode(true);
-    setManageTab(initialTab);
-    setMediaLibraryOpen(true);
-    loadExistingProjects();
+    const fileId = item.id || item.file || item.name;
+    setCropEditor({
+      item: { ...item, id: fileId },
+      slot: slotKey,
+      label: slotMeta.label,
+      endpoint: slotMeta.endpoint,
+      ratio: slotMeta.ratio,
+      ratioLabel: slotMeta.ratioLabel,
+      type: getMediaType({ ...item, name: fileId }),
+      initialCrop,
+    });
   };
 
-  const toggleManageModeInLibrary = () => {
-    setShowAllInLibrary(false);
-    if (manageLibraryMode) {
-      setManageLibraryMode(false);
-      setSelectedLibraryItems([]);
-      setLibraryIndex("");
-      setSelectedDeleteIndices([]);
-    } else {
-      setManageLibraryMode(true);
-      setManageTab("assign");
-      setSelectedLibraryItems([]);
-      setLibraryIndex("");
-      setSelectedDeleteIndices([]);
-      loadExistingProjects();
-    }
+  const openNewProjectCropEditor = (item) => {
+    setOpenMenuId(null);
+    setError("");
+    setSuccess("");
+    const fileId = item.id || item.file || item.name;
+    const nextIndex =
+      projects.reduce((max, p) => Math.max(max, Number(p.index) || 0), 0) + 1;
+    setCropEditor({
+      item: { ...item, id: fileId },
+      slot: "gallery",
+      label: "Nouvelle réalisation",
+      endpoint: "/api/media/gallery/facade",
+      ratio: GALLERY_ASPECT_RATIO,
+      ratioLabel: GALLERY_RATIO_LABEL,
+      type: getMediaType({ ...item, name: fileId }),
+      initialIndex: nextIndex,
+      initialTitle: "",
+      initialDescription: "",
+      initialCrop: null,
+    });
   };
 
-  const closeMediaLibrary = (e) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    if (isApplyingLibrary || isDeletingProjects) return;
-    setMediaLibraryOpen(false);
-    setManageLibraryMode(false);
-    setSelectedLibraryItems([]);
-    setLibraryIndex("");
-    setSelectedDeleteIndices([]);
-    setMediaSearch("");
-    setShowAllInLibrary(false);
+  const openCoverRecropForProject = (project) => {
+    setEditingProject(null);
+    const fileId = project.file;
+    setCropEditor({
+      item: { id: fileId, name: fileId, url: getMediaUrl(fileId) },
+      slot: "gallery",
+      label: `Recadrer la réalisation #${project.index}`,
+      endpoint: `/api/media/gallery/${project.index}`,
+      ratio: GALLERY_ASPECT_RATIO,
+      ratioLabel: GALLERY_RATIO_LABEL,
+      type: getMediaType({ name: fileId }),
+      isPatchExistingProject: true,
+      hideMetaFields: true,
+      initialIndex: project.index,
+      initialTitle: project.title || "",
+      initialDescription: project.description || "",
+      initialCrop: {
+        x: project.x,
+        y: project.y,
+        width: project.width,
+        height: project.height,
+      },
+    });
   };
 
-  const toggleLibraryItem = (item) => {
-    setSelectedLibraryItems((prev) =>
-      prev.some((sel) => sel.id === item.id)
-        ? prev.filter((sel) => sel.id !== item.id)
-        : [...prev, item]
-    );
-  };
-
-  const isLibraryItemSelected = (item) =>
-    selectedLibraryItems.some((sel) => sel.id === item.id);
-
-  const getLibrarySelectionNumber = (item) => {
-    if (!selectedLibraryItems.some((sel) => sel.id === item.id)) return null;
-    return libraryIndex.trim() !== "" ? `#${libraryIndex.trim()}` : "✓";
-  };
-
-  const handleApplyLibrary = async (event) => {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    if (!selectedLibraryItems.length || isApplyingLibrary) return;
+  const handleSaveCropEditor = async (payload) => {
+    if (!cropEditor || !requireToken()) return;
 
     setError("");
-    const token = getAdminToken();
-    if (!token) {
-      setError("Session administrateur introuvable. Veuillez vous reconnecter.");
-      return;
-    }
-
-    const rawIndex = libraryIndex.trim();
-    if (!rawIndex) {
-      setError(
-        "Veuillez d'abord spécifier un numéro d'index pour cette réalisation."
-      );
-      return;
-    }
-
-    const parsedIndex = Number(rawIndex);
-    if (!Number.isInteger(parsedIndex) || parsedIndex < 1) {
-      setError(
-        "Veuillez entrer un numéro d'index valide (nombre entier supérieur ou égal à 1)."
-      );
-      return;
-    }
-
-    setIsApplyingLibrary(true);
     setSuccess("");
+    setIsSavingCrop(true);
 
     try {
-      const filenames = selectedLibraryItems.map(
-        (item) => item.filename || item.name || item.originalName || item.id || ""
-      );
-      const response = await fetch(`${API_URL}/api/media/gallery/subimages`, {
+      if (cropEditor.isPatchExistingProject) {
+        const response = await fetch(
+          `${API_URL}/api/media/gallery/${cropEditor.initialIndex}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", ...getAdminHeaders() },
+            body: JSON.stringify({
+              file: payload.file,
+              x: payload.x,
+              y: payload.y,
+              width: payload.width,
+              height: payload.height,
+              zoom: payload.zoom,
+              offsetX: payload.offsetX,
+              offsetY: payload.offsetY,
+              title: cropEditor.initialTitle,
+              description: cropEditor.initialDescription,
+            }),
+          }
+        );
+        const data = await parseJsonResponse(response);
+        handleAuthError(response);
+        if (!response.ok || !data.success) {
+          throw new Error(data?.message || "Impossible de mettre à jour le cadrage.");
+        }
+        setSuccess(`Cadrage de la réalisation #${cropEditor.initialIndex} mis à jour.`);
+        setCropEditor(null);
+        await loadProjects();
+        return;
+      }
+
+      if (cropEditor.slot === "gallery") {
+        const response = await fetch(`${API_URL}/api/media/gallery/facade`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", ...getAdminHeaders() },
+          body: JSON.stringify({
+            ...payload,
+            index: payload.index,
+            title: payload.title || "",
+            description: payload.description || "",
+          }),
+        });
+        const data = await parseJsonResponse(response);
+        handleAuthError(response);
+        if (!response.ok || !data.success) {
+          throw new Error(data?.message || "Impossible d'enregistrer la réalisation.");
+        }
+        setSuccess(`Réalisation #${payload.index} enregistrée.`);
+        setCropEditor(null);
+        setLibraryOpen(false);
+        await loadProjects();
+        return;
+      }
+
+      // Homepage slot
+      const response = await fetch(`${API_URL}${cropEditor.endpoint}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", ...getAdminHeaders() },
-        body: JSON.stringify({ index: parsedIndex, filenames }),
+        body: JSON.stringify(payload),
       });
-
       const data = await parseJsonResponse(response);
-      if (response.status === 401) {
-        clearAdminSession();
-        throw new Error(
-          "Session administrateur invalide. Veuillez vous reconnecter."
-        );
+      handleAuthError(response);
+      if (!response.ok || !data.success) {
+        throw new Error(data?.message || "Impossible d'enregistrer l'emplacement.");
       }
-      if (!response.ok || !data.success)
-        throw new Error(data?.message || `Erreur HTTP ${response.status}`);
-
-      setSuccess(
-        `${selectedLibraryItems.length} média(s) associé(s) à la réalisation #${parsedIndex}.`
-      );
-      setSelectedLibraryItems([]);
-      setLibraryIndex("");
-      setManageLibraryMode(false);
-      setMediaLibraryOpen(false);
-      setMediaSearch("");
-      await loadExistingProjects();
+      clearHomepageSlotsCache();
+      setSuccess(`Emplacement « ${cropEditor.label} » mis à jour.`);
+      setCropEditor(null);
+      setLibraryOpen(false);
+      await loadSlots();
     } catch (err) {
-      console.error("Apply subimages error:", err);
-      setError(err.message || "Impossible d'enregistrer les médias associés.");
+      setError(err.message || "Erreur lors de l'enregistrement.");
     } finally {
-      setIsApplyingLibrary(false);
+      setIsSavingCrop(false);
     }
   };
 
-  const toggleProjectDeleteSelection = (idx) => {
-    setSelectedDeleteIndices((prev) =>
-      prev.includes(idx)
-        ? prev.filter((i) => i !== idx)
-        : [...prev, idx].sort((a, b) => a - b)
-    );
-  };
-
-  const handleBatchDeleteProjects = async () => {
-    if (!selectedDeleteIndices.length || isDeletingProjects) return;
-
+  const handleConfirmClearSlot = async () => {
+    if (!clearSlotTarget || isDeleting || !requireToken()) return;
     setError("");
     setSuccess("");
-
-    const token = getAdminToken();
-    if (!token) {
-      setError("Session administrateur introuvable. Veuillez vous reconnecter.");
-      return;
-    }
-
-    setIsDeletingProjects(true);
-
-    try {
-      let response = await fetch(`${API_URL}/api/media/gallery`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", ...getAdminHeaders() },
-        body: JSON.stringify({ indices: selectedDeleteIndices }),
-      });
-
-      if (response.status === 401) {
-        clearAdminSession();
-        throw new Error(
-          "Session administrateur invalide. Veuillez vous reconnecter."
-        );
-      }
-
-      if (!response.ok && (response.status === 404 || response.status === 405)) {
-        const targetFiles = existingProjects
-          .filter((p) => selectedDeleteIndices.includes(p.index))
-          .map((p) => p.file);
-        for (const file of targetFiles) {
-          const freshRes = await fetch(`${API_URL}/api/media/gallery/facade`);
-          const freshData = await parseJsonResponse(freshRes);
-          const currentItem = (freshData.facades || []).find(
-            (p) => p.file === file
-          );
-          if (currentItem) {
-            const singleDelRes = await fetch(
-              `${API_URL}/api/media/gallery/${currentItem.index}`,
-              {
-                method: "DELETE",
-                headers: {
-                  "Content-Type": "application/json",
-                  ...getAdminHeaders(),
-                },
-                body: JSON.stringify({ index: currentItem.index }),
-              }
-            );
-            if (singleDelRes.status === 401) {
-              clearAdminSession();
-              throw new Error(
-                "Session administrateur invalide. Veuillez vous reconnecter."
-              );
-            }
-          }
-        }
-      } else {
-        const data = await parseJsonResponse(response);
-        if (!response.ok || !data.success)
-          throw new Error(data?.message || `Erreur HTTP ${response.status}`);
-      }
-
-      const count = selectedDeleteIndices.length;
-      setSuccess(
-        count === 1
-          ? "Réalisation supprimée."
-          : `${count} réalisations supprimées.`
-      );
-      setSelectedDeleteIndices([]);
-      await loadExistingProjects();
-      await loadMedia();
-    } catch (err) {
-      console.error("Delete projects error:", err);
-      setError(err.message || "Erreur lors de la suppression.");
-    } finally {
-      setIsDeletingProjects(false);
-    }
-  };
-
-  const openDeleteInterface = (item) => {
-    setOpenMenuId(null);
-    setDeleteTarget(item);
-  };
-
-  const closeDeleteInterface = (e) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    if (!isDeleting) setDeleteTarget(null);
-  };
-
-  const handleDelete = async (event) => {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    if (!deleteTarget?.id || isDeleting) return;
-
-    setError("");
-    setSuccess("");
-
-    const token = getAdminToken();
-    if (!token) {
-      setError("Session administrateur introuvable. Veuillez vous reconnecter.");
-      return;
-    }
-
     setIsDeleting(true);
 
     try {
       const response = await fetch(
-        `${API_URL}/api/media/${encodeURIComponent(deleteTarget.id)}`,
+        `${API_URL}/api/media/homepage-slots/${clearSlotTarget}`,
         {
           method: "DELETE",
           headers: { ...getAdminHeaders() },
         }
       );
-
       const data = await parseJsonResponse(response);
-      if (response.status === 401) {
-        clearAdminSession();
-        throw new Error(
-          "Session administrateur invalide. Veuillez vous reconnecter."
-        );
+      handleAuthError(response);
+      if (!response.ok || !data.success) {
+        throw new Error(data?.message || "Impossible de vider l'emplacement.");
       }
-
-      if (!response.ok || !data.success)
-        throw new Error(data?.message || "Impossible de supprimer le média.");
-
-      const deletedId = deleteTarget.id;
-      setMedia((prev) => prev.filter((item) => item.id !== deletedId));
-      setSelectedLibraryItems((prev) =>
-        prev.filter((item) => item.id !== deletedId)
-      );
-      setDeleteTarget(null);
-      setSuccess("Média supprimé avec succès.");
-      await loadExistingProjects();
+      clearHomepageSlotsCache();
+      setSuccess(`Emplacement « ${HOMEPAGE_SLOTS[clearSlotTarget]?.label || clearSlotTarget} » retiré.`);
+      setClearSlotTarget(null);
+      await loadSlots();
     } catch (err) {
-      console.error("Delete media error:", err);
-      setError(err.message || "Impossible de supprimer le média.");
+      setError(err.message || "Erreur lors du retrait de l'emplacement.");
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const clampCrop = useCallback(
-    (x, y, width, containerWidth = 1000, containerHeight = 500, aspectRatio = 2) => {
-      const ratio = aspectRatio || 2;
-      const safeContainerWidth = Math.max(containerWidth || 1000, 50);
-      const safeContainerHeight = Math.max(containerHeight || 500, 50);
-      const widthToHeightPercent =
-        safeContainerWidth / safeContainerHeight / ratio;
-      const minWidth = 10;
-      let newWidth = Math.max(minWidth, Number(width) || minWidth);
-
-      const maxWidthHorizontal = Math.min(x, 100 - x) * 2;
-      const maxHeightPercent = Math.min(y, 100 - y) * 2;
-      const maxWidthVertical = maxHeightPercent / (widthToHeightPercent || 1);
-      const maxAllowedWidth = Math.min(
-        100,
-        100 / (widthToHeightPercent || 1),
-        maxWidthHorizontal,
-        maxWidthVertical
-      );
-
-      newWidth = Math.min(newWidth, Math.max(minWidth, maxAllowedWidth));
-      const newHeight = newWidth * widthToHeightPercent;
-      const halfWidth = newWidth / 2;
-      const halfHeight = newHeight / 2;
-      const newX = Math.max(halfWidth, Math.min(100 - halfWidth, x));
-      const newY = Math.max(halfHeight, Math.min(100 - halfHeight, y));
-
-      return {
-        x: Number(newX.toFixed(4)),
-        y: Number(newY.toFixed(4)),
-        width: Number(newWidth.toFixed(4)),
-        height: Number(newHeight.toFixed(4)),
-      };
-    },
-    []
-  );
-
-  const openHomepageEditor = (item, slot) => {
-    setOpenMenuId(null);
+  // ============================================================
+  // PROJECTS CRUD (EDIT, REORDER, DELETE)
+  // ============================================================
+  const handleSaveProjectEdit = async (projectIndex, patchBody) => {
+    if (!requireToken()) return;
     setError("");
     setSuccess("");
-    const configuration = HOMEPAGE_SLOTS[slot];
-    if (!configuration) return;
-    const isVideo = getMediaType(item) === "video";
-    setMediaCrop({
-      x: 50,
-      y: 50,
-      width: isVideo ? 100 : 70,
-      height: isVideo ? 100 : 35,
-    });
-    setMediaEditor({
-      item,
-      slot,
-      label: configuration.label,
-      endpoint: configuration.endpoint,
-      ratio: configuration.ratio,
-      type: isVideo ? "video" : "image",
-    });
-  };
-
-  const openGalleryEditor = (item) => {
-    setOpenMenuId(null);
-    setError("");
-    setSuccess("");
-    setGalleryTitle("");
-    setGalleryDescription("");
-    setGalleryIndex("");
-    const isVideo = getMediaType(item) === "video";
-    setMediaCrop({
-      x: 50,
-      y: 50,
-      width: isVideo ? 100 : 60,
-      height: isVideo ? 100 : 45,
-    });
-    setMediaEditor({
-      item,
-      slot: "gallery",
-      label: "Galerie Façade",
-      endpoint: "/api/media/gallery/facade",
-      ratio: 4 / 3,
-      type: isVideo ? "video" : "image",
-    });
-  };
-
-  const handleEditorMediaLoad = () => {
-    if (mediaEditor?.type === "video") return;
-    const el = editorMediaRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const width = rect.width || el.naturalWidth || 600;
-    const height = rect.height || el.naturalHeight || 400;
-    setMediaCrop((prev) =>
-      clampCrop(
-        50,
-        50,
-        prev.width || (mediaEditor?.slot === "gallery" ? 60 : 70),
-        width,
-        height,
-        mediaEditor?.ratio || 2
-      )
-    );
-  };
-
-  const handleCropPointerDown = (event) => {
-    if (
-      event.target.closest("[data-image-resize]") ||
-      event.pointerType === "touch"
-    )
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    const container = event.currentTarget.parentElement;
-    if (!container) return;
-
-    const rect = container.getBoundingClientRect();
-    const startPointerX = event.clientX;
-    const startPointerY = event.clientY;
-    const startX = mediaCrop.x;
-    const startY = mediaCrop.y;
-
-    setIsDraggingCrop(true);
-
-    const handlePointerMove = (moveEvent) => {
-      const deltaX = ((moveEvent.clientX - startPointerX) / rect.width) * 100;
-      const deltaY = ((moveEvent.clientY - startPointerY) / rect.height) * 100;
-      const halfWidth = mediaCrop.width / 2;
-      const halfHeight = mediaCrop.height / 2;
-      const newX = Math.max(
-        halfWidth,
-        Math.min(100 - halfWidth, startX + deltaX)
-      );
-      const newY = Math.max(
-        halfHeight,
-        Math.min(100 - halfHeight, startY + deltaY)
-      );
-      setMediaCrop((prev) => ({
-        ...prev,
-        x: Number(newX.toFixed(4)),
-        y: Number(newY.toFixed(4)),
-      }));
-    };
-
-    const handlePointerUp = () => {
-      setIsDraggingCrop(false);
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
-      window.removeEventListener("pointercancel", handlePointerUp);
-    };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
-    window.addEventListener("pointercancel", handlePointerUp);
-  };
-
-  const resizeMediaCrop = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const container = event.currentTarget.parentElement?.parentElement;
-    if (!container) return;
-
-    const rect = container.getBoundingClientRect();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const startWidth = mediaCrop.width;
-
-    const handlePointerMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const deltaY = moveEvent.clientY - startY;
-      const delta = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
-      const deltaPercent = (delta / rect.width) * 100;
-      setMediaCrop(
-        clampCrop(
-          mediaCrop.x,
-          mediaCrop.y,
-          startWidth + deltaPercent,
-          rect.width,
-          rect.height,
-          mediaEditor?.ratio || 2
-        )
-      );
-    };
-
-    const handlePointerUp = () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
-      window.removeEventListener("pointercancel", handlePointerUp);
-    };
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
-    window.addEventListener("pointercancel", handlePointerUp);
-  };
-
-  const applyMedia = async (event) => {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    if (!mediaEditor?.item?.id || isSavingMedia) return;
-
-    setError("");
-    setSuccess("");
-
-    const token = getAdminToken();
-    if (!token) {
-      setError("Session administrateur introuvable. Veuillez vous reconnecter.");
-      return;
-    }
-
-    if (mediaEditor.slot === "gallery") {
-      const rawIndex = galleryIndex.trim();
-      if (!rawIndex) {
-        setError(
-          "Veuillez d'abord spécifier un numéro d'index pour cette réalisation."
-        );
-        return;
-      }
-      const parsedIndex = Number(rawIndex);
-      if (!Number.isInteger(parsedIndex) || parsedIndex < 1) {
-        setError(
-          "Veuillez entrer un numéro d'index valide (nombre entier supérieur ou égal à 1)."
-        );
-        return;
-      }
-    }
-
-    setIsSavingMedia(true);
+    setIsSavingProject(true);
 
     try {
-      const isVideo = mediaEditor.type === "video";
-      const mediaPayload = isVideo
-        ? {
-            file: mediaEditor.item.id,
-            x: 50,
-            y: 50,
-            width: 100,
-            height: 100,
-            zoom: 1,
-            offsetX: 0,
-            offsetY: 0,
-          }
-        : {
-            file: mediaEditor.item.id,
-            x: Number(mediaCrop.x.toFixed(4)),
-            y: Number(mediaCrop.y.toFixed(4)),
-            width: Number(Math.max(mediaCrop.width || 10, 0.01).toFixed(4)),
-            height: Number(Math.max(mediaCrop.height || 10, 0.01).toFixed(4)),
-            zoom: Number(
-              (100 / Math.max(mediaCrop.width || 10, 0.01)).toFixed(4)
-            ),
-            offsetX: Number(
-              (
-                -(
-                  (100 / Math.max(mediaCrop.width || 10, 0.01)) *
-                  (mediaCrop.x - 50)
-                )
-              ).toFixed(4)
-            ),
-            offsetY: Number(
-              (
-                -(
-                  (100 / Math.max(mediaCrop.width || 10, 0.01)) *
-                  (mediaCrop.y - 50)
-                )
-              ).toFixed(4)
-            ),
-          };
-
-      if (mediaEditor.slot === "gallery") {
-        const galleryData = {
-          ...mediaPayload,
-          index: Number(galleryIndex.trim()),
-        };
-        const title = galleryTitle.trim();
-        const description = galleryDescription.trim();
-        if (title) galleryData.title = title;
-        if (description) galleryData.description = description;
-
-        const response = await fetch(`${API_URL}/api/media/gallery/facade`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json", ...getAdminHeaders() },
-          body: JSON.stringify(galleryData),
-        });
-
-        const data = await parseJsonResponse(response);
-        if (response.status === 401) {
-          clearAdminSession();
-          throw new Error(
-            "Session administrateur invalide. Veuillez vous reconnecter."
-          );
-        }
-        if (!response.ok || !data.success)
-          throw new Error(data?.message || `Erreur HTTP ${response.status}`);
-
-        setSuccess(`Réalisation #${galleryData.index} enregistrée avec succès.`);
-        setMediaEditor(null);
-        await loadExistingProjects();
-        return;
+      const response = await fetch(`${API_URL}/api/media/gallery/${projectIndex}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getAdminHeaders() },
+        body: JSON.stringify(patchBody),
+      });
+      const data = await parseJsonResponse(response);
+      handleAuthError(response);
+      if (!response.ok || !data.success) {
+        throw new Error(data?.message || "Impossible de modifier la réalisation.");
       }
+      setSuccess(`Réalisation #${projectIndex} mise à jour.`);
+      setEditingProject(null);
+      await loadProjects();
+    } catch (err) {
+      setError(err.message || "Erreur lors de la modification.");
+    } finally {
+      setIsSavingProject(false);
+    }
+  };
 
-      const response = await fetch(`${API_URL}${mediaEditor.endpoint}`, {
+  const handleMoveProject = async (idx, direction) => {
+    const nextIdx = idx + direction;
+    if (isReordering || nextIdx < 0 || nextIdx >= projects.length || !requireToken()) {
+      return;
+    }
+
+    const reordered = [...projects];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(nextIdx, 0, moved);
+    const order = reordered.map((p) => Number(p.index));
+
+    setIsReordering(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/media/gallery/order`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", ...getAdminHeaders() },
-        body: JSON.stringify(mediaPayload),
+        body: JSON.stringify({ order }),
       });
-
       const data = await parseJsonResponse(response);
-      if (response.status === 401) {
-        clearAdminSession();
-        throw new Error(
-          "Session administrateur invalide. Veuillez vous reconnecter."
-        );
+      handleAuthError(response);
+      if (!response.ok || !data.success) {
+        throw new Error(data?.message || "Impossible de réorganiser les réalisations.");
       }
-      if (!response.ok || !data.success)
-        throw new Error(data?.message || `Erreur HTTP ${response.status}`);
-
-      setSuccess(`${mediaEditor.label} enregistré avec succès.`);
-      setMediaEditor(null);
+      setSuccess("Ordre des réalisations mis à jour.");
+      await loadProjects();
     } catch (err) {
-      console.error("Save media error:", err);
-      setError(err.message || "Impossible d'enregistrer le média.");
+      setError(err.message || "Erreur lors de la réorganisation.");
     } finally {
-      setIsSavingMedia(false);
+      setIsReordering(false);
     }
   };
 
-  const closeMediaEditor = (e) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
+  const handleConfirmDeleteProject = async () => {
+    if (!deleteProjectTarget || isDeleting || !requireToken()) return;
+    setError("");
+    setSuccess("");
+    setIsDeleting(true);
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/media/gallery/${deleteProjectTarget.index}`,
+        {
+          method: "DELETE",
+          headers: { ...getAdminHeaders() },
+        }
+      );
+      const data = await parseJsonResponse(response);
+      handleAuthError(response);
+      if (!response.ok || !data.success) {
+        throw new Error(data?.message || "Impossible de supprimer la réalisation.");
+      }
+      setSuccess(`Réalisation #${deleteProjectTarget.index} supprimée.`);
+      setDeleteProjectTarget(null);
+      setEditingProject(null);
+      await loadProjects();
+    } catch (err) {
+      setError(err.message || "Erreur lors de la suppression.");
+    } finally {
+      setIsDeleting(false);
     }
-    if (isSavingMedia) return;
-    setMediaEditor(null);
   };
 
-  const renderHomepageMenu = (item) => {
-    const slots = [
-      ["banner", "Bannière", "2:1"],
-      ["introduction", "Introduction", "2:1"],
-      ["finale", "Finale", "2:1"],
-    ];
-    const isVideo = getMediaType(item) === "video";
+  // ============================================================
+  // RAW MEDIA DELETE (SINGLE & BULK WITH USAGE WARNING)
+  // ============================================================
+  const handleConfirmDeleteMedia = async () => {
+    if (!deleteMediaTargets?.length || isDeleting || !requireToken()) return;
+    setError("");
+    setSuccess("");
+    setIsDeleting(true);
 
-    return (
-      <>
-        <div
-          className="fixed inset-0 z-40 cursor-default"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setOpenMenuId(null);
-          }}
-        />
-        <div
-          className="absolute right-0 top-10 z-50 w-56 overflow-hidden rounded-sm border border-rule-strong bg-white py-1 shadow-xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between border-b border-rule px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone">
-            <span>Page d'accueil</span>
-            {isVideo && (
-              <span className="text-gold font-semibold">Vidéo</span>
-            )}
-          </div>
-          {slots.map(([slot, label, ratio]) => (
-            <button
-              key={slot}
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openHomepageEditor(item, slot);
-              }}
-              className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-umber transition hover:bg-cream hover:text-gold cursor-pointer"
-            >
-              <span>{label}</span>
-              <span className="font-mono text-[10px] text-stone-light">
-                {isVideo ? "Plein écran" : ratio}
-              </span>
-            </button>
-          ))}
-          <div className="border-t border-rule my-1" />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              openGalleryEditor(item);
-            }}
-            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-umber transition hover:bg-cream hover:text-gold cursor-pointer"
-          >
-            <span>Galerie Façade</span>
-            <span className="font-mono text-[10px] text-stone-light">
-              {isVideo ? "Vidéo" : "4:3"}
-            </span>
-          </button>
-        </div>
-      </>
+    try {
+      const ids = deleteMediaTargets.map((m) => m.id || m.name);
+      if (ids.length === 1) {
+        const response = await fetch(`${API_URL}/api/media/${encodeURIComponent(ids[0])}`, {
+          method: "DELETE",
+          headers: { ...getAdminHeaders() },
+        });
+        const data = await parseJsonResponse(response);
+        handleAuthError(response);
+        if (!response.ok || !data.success) {
+          throw new Error(data?.message || "Impossible de supprimer le média.");
+        }
+        setSuccess("Média supprimé et références nettoyées.");
+      } else {
+        const response = await fetch(`${API_URL}/api/media/batch-delete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...getAdminHeaders() },
+          body: JSON.stringify({ ids }),
+        });
+        const data = await parseJsonResponse(response);
+        handleAuthError(response);
+        if (!response.ok || !data.success) {
+          throw new Error(data?.message || "Impossible de supprimer les médias.");
+        }
+        setSuccess(data.message || `${ids.length} média(s) supprimé(s).`);
+      }
+
+      clearHomepageSlotsCache();
+      setDeleteMediaTargets(null);
+      setSelectedMediaIds([]);
+      await Promise.all([loadMedia(), loadSlots(), loadProjects()]);
+    } catch (err) {
+      setError(err.message || "Erreur lors de la suppression.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // ============================================================
+  // FILTERED MEDIA & COUNTS
+  // ============================================================
+  const unusedCount = useMemo(
+    () => media.filter((item) => !(usageMap.get(item.id || item.name)?.length)).length,
+    [media, usageMap]
+  );
+
+  const filteredMedia = useMemo(() => {
+    const q = librarySearch.trim().toLowerCase();
+    return media.filter((item) => {
+      const name = String(item.name || item.id || "").toLowerCase();
+      if (q && !name.includes(q)) return false;
+
+      const type = getMediaType(item);
+      const refs = usageMap.get(item.id || item.name) || [];
+
+      if (libraryFilter === "image") return type === "image";
+      if (libraryFilter === "video") return type === "video";
+      if (libraryFilter === "used") return refs.length > 0;
+      if (libraryFilter === "unused") return refs.length === 0;
+      return true;
+    });
+  }, [media, librarySearch, libraryFilter, usageMap]);
+
+  const INITIAL_LIBRARY_LIMIT = 24;
+  const displayedLibraryMedia = showAllInLibrary
+    ? filteredMedia
+    : filteredMedia.slice(0, INITIAL_LIBRARY_LIMIT);
+  const remainingLibraryCount = Math.max(filteredMedia.length - INITIAL_LIBRARY_LIMIT, 0);
+
+  const previewMedia = media.slice(0, 4);
+  const remainingMedia = Math.max(media.length - 4, 0);
+
+  const toggleSelectMediaId = (id) => {
+    setSelectedMediaIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 
   const renderMediaPreview = (item) => {
     const type = getMediaType(item);
     const url = getMediaUrl(item);
-
-    if (type === "image") {
-      return (
-        <img
-          src={url}
-          alt={item.name || item.originalName || "Image"}
-          referrerPolicy="no-referrer"
-          className="block h-full w-full object-cover"
-          loading="lazy"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-            if (e.currentTarget.nextElementSibling) {
-              e.currentTarget.nextElementSibling.classList.remove("hidden");
-            }
-          }}
-        />
-      );
-    }
     if (type === "video") {
       return (
         <div className="relative h-full w-full bg-umber">
@@ -1045,198 +690,194 @@ export default function DynamicEditor() {
       );
     }
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-stone">
-        <FileImage size={22} />
-        <span className="text-xs">Type inconnu</span>
-      </div>
+      <img
+        src={url}
+        alt={item.name || "Média"}
+        referrerPolicy="no-referrer"
+        className="block h-full w-full object-cover"
+        loading="lazy"
+      />
     );
   };
 
-  const renderMediaCard = (item, library = false) => {
+  const renderActionMenu = (item) => {
+    const isVideo = getMediaType(item) === "video";
+    return (
+      <>
+        <div
+          className="fixed inset-0 z-40"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpenMenuId(null);
+          }}
+        />
+        <div
+          className="absolute right-0 top-10 z-50 w-56 overflow-hidden rounded-sm border border-rule-strong bg-white py-1 shadow-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-rule px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone">
+            <span>Page d&apos;accueil</span>
+            {isVideo && <span className="text-gold">Vidéo</span>}
+          </div>
+          {Object.values(HOMEPAGE_SLOTS).map((slotMeta) => (
+            <button
+              key={slotMeta.key}
+              type="button"
+              onClick={() => openSlotCropEditor(item, slotMeta.key)}
+              className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-umber transition hover:bg-cream hover:text-gold cursor-pointer"
+            >
+              <span>{slotMeta.label}</span>
+              <span className="font-mono text-[10px] text-stone-light">
+                {isVideo ? "Plein écran" : slotMeta.ratioLabel}
+              </span>
+            </button>
+          ))}
+          <div className="border-t border-rule my-1" />
+          <button
+            type="button"
+            onClick={() => openNewProjectCropEditor(item)}
+            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-umber transition hover:bg-cream hover:text-gold cursor-pointer"
+          >
+            <span>Galerie Réalisations</span>
+            <span className="font-mono text-[10px] text-stone-light">
+              {isVideo ? "Vidéo" : GALLERY_RATIO_LABEL}
+            </span>
+          </button>
+        </div>
+      </>
+    );
+  };
+
+  const renderMediaCard = (item, inModal = false) => {
+    const id = item.id || item.name;
     const type = getMediaType(item);
-    const selected =
-      manageLibraryMode &&
-      manageTab === "assign" &&
-      library &&
-      isLibraryItemSelected(item);
-    const selectionBadge = selected ? getLibrarySelectionNumber(item) : null;
+    const refs = usageMap.get(id) || [];
+    const isPickMode =
+      inModal && (libraryPurpose === "pick_slot" || libraryPurpose === "pick_new_project");
+    const isBulkDelete = inModal && libraryPurpose === "bulk_delete";
+    const isSelected = isBulkDelete && selectedMediaIds.includes(id);
 
     return (
       <article
-        key={item.id}
+        key={id}
         onClick={
-          manageLibraryMode && manageTab === "assign" && library
-            ? (e) => {
-                e.preventDefault();
-                toggleLibraryItem(item);
+          isPickMode
+            ? () => {
+                if (libraryPurpose === "pick_slot" && libraryTargetSlot) {
+                  openSlotCropEditor(item, libraryTargetSlot);
+                } else if (libraryPurpose === "pick_new_project") {
+                  openNewProjectCropEditor(item);
+                }
               }
-            : undefined
+            : isBulkDelete
+              ? () => toggleSelectMediaId(id)
+              : undefined
         }
         className={`group relative rounded-sm border bg-white transition ${
-          selected
-            ? "border-gold ring-2 ring-gold/25"
-            : "border-rule hover:border-gold-border"
-        } ${
-          manageLibraryMode && manageTab === "assign" && library
-            ? "cursor-pointer"
-            : ""
-        } ${openMenuId === item.id ? "z-30" : "z-10"}`}
+          isSelected
+            ? "border-rust ring-2 ring-rust/20"
+            : isPickMode
+              ? "border-rule hover:border-gold cursor-pointer"
+              : "border-rule hover:border-gold-border"
+        } ${isBulkDelete ? "cursor-pointer" : ""} ${openMenuId === id ? "z-30" : "z-10"}`}
       >
-        <div className="relative aspect-video overflow-hidden rounded-t-sm bg-cream">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-t-sm bg-cream">
           {renderMediaPreview(item)}
-          <div className="hidden h-full w-full flex-col items-center justify-center bg-cream text-stone">
-            <FileImage size={22} className="text-gold/60" />
-            <span className="text-[10px] mt-1">Image indisponible</span>
+
+          {/* Usage badge */}
+          <div className="absolute left-2 top-2 z-10 flex flex-wrap gap-1 max-w-[75%]">
+            {refs.length > 0 ? (
+              refs.slice(0, 2).map((refLabel) => (
+                <span
+                  key={refLabel}
+                  className="rounded-sm bg-umber/85 px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wide text-gold-bright backdrop-blur-xs"
+                >
+                  {refLabel}
+                </span>
+              ))
+            ) : (
+              <span className="rounded-sm bg-white/88 px-1.5 py-0.5 text-[9.5px] font-medium text-stone backdrop-blur-xs">
+                Inutilisé
+              </span>
+            )}
+            {refs.length > 2 && (
+              <span className="rounded-sm bg-umber/85 px-1.5 py-0.5 text-[9.5px] font-semibold text-ivory">
+                +{refs.length - 2}
+              </span>
+            )}
           </div>
 
-          {manageLibraryMode && manageTab === "assign" && library && (
-            <>
-              <div
-                className={`absolute inset-0 transition ${
-                  selected ? "bg-gold/20" : "bg-transparent group-hover:bg-umber/5"
-                }`}
-              />
-              <div
-                className={`absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-sm border text-xs font-semibold ${
-                  selected
-                    ? "border-gold bg-gold text-ivory"
-                    : "border-ivory/80 bg-white/90 text-transparent"
-                }`}
-              >
-                {selected && <Check size={13} />}
-              </div>
-              {selected && (
-                <div className="absolute bottom-2 right-2 flex h-6 min-w-6 items-center justify-center rounded-sm bg-umber px-2 font-mono text-[11px] font-medium text-gold-bright">
-                  {selectionBadge}
-                </div>
-              )}
-            </>
+          {isBulkDelete && (
+            <div
+              className={`absolute right-2 top-2 z-20 flex h-6 w-6 items-center justify-center rounded-sm border ${
+                isSelected
+                  ? "border-rust bg-rust text-ivory"
+                  : "border-ivory/90 bg-white/90 text-transparent"
+              }`}
+            >
+              <Check size={13} />
+            </div>
           )}
 
-          {!manageLibraryMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openDeleteInterface(item);
-              }}
-              className="absolute bottom-2 left-2 z-20 flex h-8 w-8 items-center justify-center rounded-sm bg-umber/75 text-ivory backdrop-blur-xs transition hover:bg-rust cursor-pointer"
-              title="Supprimer ce média"
-              aria-label="Supprimer ce média"
-            >
-              <Trash2 size={14} />
-            </button>
+          {!isPickMode && !isBulkDelete && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpenMenuId(null);
+                  setDeleteMediaTargets([item]);
+                }}
+                className="absolute bottom-2 left-2 z-20 flex h-7 w-7 items-center justify-center rounded-sm bg-umber/80 text-ivory transition hover:bg-rust cursor-pointer"
+                title="Supprimer ce média"
+                aria-label="Supprimer ce média"
+              >
+                <Trash2 size={13} />
+              </button>
+
+              <div className="absolute right-2 top-2 z-20">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenMenuId(openMenuId === id ? null : id);
+                  }}
+                  className="flex h-7 w-7 items-center justify-center rounded-sm bg-ivory/92 text-umber border border-rule/60 transition hover:bg-white hover:text-gold cursor-pointer"
+                  title="Assigner ce média"
+                  aria-label="Options du média"
+                >
+                  <MoreVertical size={14} />
+                </button>
+                {openMenuId === id && renderActionMenu(item)}
+              </div>
+            </>
           )}
         </div>
 
-        {!manageLibraryMode && (
-          <div className="absolute right-2 top-2 z-20">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setOpenMenuId(openMenuId === item.id ? null : item.id);
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-sm bg-ivory/92 text-umber border border-rule/60 backdrop-blur-xs transition hover:bg-white hover:text-gold cursor-pointer"
-              title="Assigner à un emplacement"
-              aria-label="Options du média"
-            >
-              <MoreVertical size={15} />
-            </button>
-            {openMenuId === item.id && renderHomepageMenu(item)}
-          </div>
-        )}
-
-        <div
-          className={`flex min-w-0 items-center gap-2 px-3 py-2.5 border-t border-rule ${
-            library ? "px-2.5" : ""
-          }`}
-        >
-          {type === "image" ? (
-            <FileImage size={13} className="shrink-0 text-stone-light" />
+        <div className="flex min-w-0 items-center gap-2 border-t border-rule px-2.5 py-2">
+          {type === "video" ? (
+            <Film size={12} className="shrink-0 text-gold" />
           ) : (
-            <Film size={13} className="shrink-0 text-gold" />
+            <FileImage size={12} className="shrink-0 text-stone-light" />
           )}
-          <span className="truncate text-[11px] text-taupe">
-            {item.name || item.originalName || item.filename || "Média"}
-          </span>
+          <span className="truncate text-[11px] text-taupe">{item.name || id}</span>
         </div>
       </article>
     );
   };
 
-  const previewMedia = media.slice(0, 4);
-  const remainingMedia = Math.max(media.length - 4, 0);
-
-  const filteredMedia = useMemo(() => {
-    return media.filter((item) => {
-      const search = mediaSearch.trim().toLowerCase();
-      const matchSearch =
-        !search ||
-        (item.name || item.originalName || item.filename || "")
-          .toLowerCase()
-          .includes(search);
-      if (!matchSearch) return false;
-
-      if (mediaTypeFilter === "image") return getMediaType(item) === "image";
-      if (mediaTypeFilter === "video") return getMediaType(item) === "video";
-      return true;
+  // Collect all affected references for delete confirmation modal
+  const deleteMediaWarnings = useMemo(() => {
+    if (!deleteMediaTargets?.length) return [];
+    const warnings = [];
+    deleteMediaTargets.forEach((m) => {
+      const refs = usageMap.get(m.id || m.name) || [];
+      refs.forEach((r) => {
+        if (!warnings.includes(r)) warnings.push(r);
+      });
     });
-  }, [media, mediaSearch, mediaTypeFilter, getMediaType]);
-
-  const INITIAL_LIMIT = 24;
-  const displayedLibraryMedia = showAllInLibrary
-    ? filteredMedia
-    : filteredMedia.slice(0, INITIAL_LIMIT);
-  const remainingLibraryCount = Math.max(
-    filteredMedia.length - INITIAL_LIMIT,
-    0
-  );
-
-  const isGalleryIndexValid =
-    Number.isInteger(Number(galleryIndex.trim())) &&
-    Number(galleryIndex.trim()) >= 1;
-  const isLibraryIndexValid =
-    Number.isInteger(Number(libraryIndex.trim())) &&
-    Number(libraryIndex.trim()) >= 1;
-
-  const renderCrop = () => (
-    <div
-      className="absolute border-2 border-gold-bright bg-transparent ring-2 ring-umber/60"
-      style={{
-        left: `${mediaCrop.x}%`,
-        top: `${mediaCrop.y}%`,
-        width: `${mediaCrop.width}%`,
-        height: `${mediaCrop.height}%`,
-        transform: "translate(-50%, -50%)",
-        cursor: isDraggingCrop ? "grabbing" : "grab",
-        touchAction: "none",
-        userSelect: "none",
-        WebkitUserSelect: "none",
-      }}
-      onPointerDown={handleCropPointerDown}
-    >
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div className="flex h-9 w-9 items-center justify-center rounded-sm border border-gold-border bg-ivory/95 text-umber shadow-md sm:h-10 sm:w-10">
-          <Move size={15} className="text-gold" />
-        </div>
-      </div>
-      <div className="pointer-events-none absolute left-0 right-0 top-1/3 h-px bg-gold-bright/45" />
-      <div className="pointer-events-none absolute left-0 right-0 top-2/3 h-px bg-gold-bright/45" />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 top-0 w-px bg-gold-bright/45" />
-      <div className="pointer-events-none absolute bottom-0 left-2/3 top-0 w-px bg-gold-bright/45" />
-      <div
-        data-image-resize
-        onPointerDown={resizeMediaCrop}
-        className="absolute -bottom-2.5 -right-2.5 hidden h-6 w-6 cursor-se-resize items-center justify-center rounded-sm border-2 border-ivory bg-gold shadow-md transition-transform hover:scale-110 sm:flex"
-        style={{ touchAction: "none", userSelect: "none" }}
-      >
-        <div className="h-1.5 w-1.5 rounded-full bg-ivory" />
-      </div>
-    </div>
-  );
+    return warnings;
+  }, [deleteMediaTargets, usageMap]);
 
   return (
     <div className="space-y-8">
@@ -1247,41 +888,38 @@ export default function DynamicEditor() {
             Médiathèque &amp; galerie
           </p>
           <h1 className="mt-1.5 font-display text-3xl sm:text-4xl font-normal tracking-tight text-umber">
-            Médias &amp; projets
+            Médias &amp; réalisations
           </h1>
           <p className="mt-1 text-sm text-stone">
-            Importez vos visuels, ajustez le cadrage des emplacements de l'accueil et administrez les réalisations.
+            Gérez les emplacements de l&apos;accueil, vos projets publiés et l&apos;ensemble de vos fichiers.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={(e) => openManageLibrary(e, "assign")}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer whitespace-nowrap"
+            onClick={() => openLibrary("pick_new_project")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-umber px-3.5 text-xs font-medium text-ivory hover:bg-gold transition cursor-pointer whitespace-nowrap"
           >
-            <Layers size={14} />
-            <span>Gérer la galerie</span>
+            <Plus size={14} />
+            <span>Nouvelle réalisation</span>
           </button>
           <button
             type="button"
-            onClick={() => {
-              loadMedia();
-              loadExistingProjects();
-            }}
-            disabled={isLoadingMedia}
+            onClick={refreshAll}
+            disabled={isLoadingMedia || isLoadingSlots || isLoadingProjects}
             className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             <RefreshCw
               size={13}
-              className={isLoadingMedia ? "animate-spin" : ""}
+              className={isLoadingMedia || isLoadingSlots || isLoadingProjects ? "animate-spin" : ""}
             />
             <span>Actualiser</span>
           </button>
         </div>
       </div>
 
-      {/* Status Alerts */}
+      {/* Feedback Alerts */}
       {error && (
         <div
           role="alert"
@@ -1294,7 +932,7 @@ export default function DynamicEditor() {
           <button
             type="button"
             onClick={() => setError("")}
-            className="text-rust hover:opacity-75 cursor-pointer"
+            className="hover:opacity-75 cursor-pointer"
             aria-label="Fermer l'alerte"
           >
             <X size={15} />
@@ -1314,7 +952,7 @@ export default function DynamicEditor() {
           <button
             type="button"
             onClick={() => setSuccess("")}
-            className="text-olive hover:opacity-75 cursor-pointer"
+            className="hover:opacity-75 cursor-pointer"
             aria-label="Fermer la notification"
           >
             <X size={15} />
@@ -1322,7 +960,273 @@ export default function DynamicEditor() {
         </div>
       )}
 
-      {/* Upload Section */}
+      {/* 1. HOMEPAGE SLOTS (LIVE STRIP) */}
+      <section className="rounded-sm border border-rule bg-white overflow-hidden">
+        <div className="flex items-center justify-between border-b border-rule bg-ivory-soft px-6 py-4">
+          <div>
+            <h2 className="font-display text-2xl font-normal text-umber leading-tight">
+              Emplacements d&apos;accueil
+            </h2>
+            <p className="mt-0.5 text-xs text-stone">
+              Visualisez, changez, recadrez ou retirez les visuels principaux du site.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 p-6 md:grid-cols-3">
+          {Object.values(HOMEPAGE_SLOTS).map((slotMeta) => {
+            const slot = homepageSlots[slotMeta.key];
+            const hasFile = Boolean(slot?.file);
+            const type = hasFile ? getMediaType({ name: slot.file }) : null;
+
+            return (
+              <div
+                key={slotMeta.key}
+                className="flex flex-col overflow-hidden rounded-sm border border-rule bg-ivory/40"
+              >
+                <div className="relative aspect-[2/1] bg-cream overflow-hidden">
+                  {isLoadingSlots ? (
+                    <div className="flex h-full items-center justify-center">
+                      <Loader2 size={18} className="animate-spin text-gold" />
+                    </div>
+                  ) : hasFile ? (
+                    type === "video" ? (
+                      <video
+                        src={getMediaUrl(slot.url || slot.file)}
+                        className="h-full w-full object-cover"
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                    ) : (
+                      <img
+                        src={getMediaUrl(slot.url || slot.file)}
+                        alt={slotMeta.label}
+                        className="h-full w-full object-cover"
+                      />
+                    )
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center text-stone gap-1">
+                      <ImageIcon size={20} className="text-stone-light" />
+                      <span className="text-[11px]">Visuel par défaut</span>
+                    </div>
+                  )}
+                  <span className="absolute left-2 top-2 rounded-sm bg-umber/85 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold-bright">
+                    {slotMeta.label}
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-3 border-t border-rule p-3.5 bg-white">
+                  <div>
+                    <p className="text-xs font-medium text-umber">{slotMeta.description}</p>
+                    <p className="mt-0.5 truncate font-mono text-[10px] text-stone-light">
+                      {hasFile ? slot.file : "Aucun fichier assigné"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openLibrary("pick_slot", slotMeta.key)}
+                      className="inline-flex h-8 items-center gap-1 rounded-sm bg-umber px-2.5 text-[11px] font-medium text-ivory hover:bg-gold transition cursor-pointer"
+                    >
+                      <span>{hasFile ? "Changer" : "Choisir"}</span>
+                    </button>
+                    {hasFile && type !== "video" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openSlotCropEditor(
+                            { id: slot.file, name: slot.file, url: slot.url },
+                            slotMeta.key,
+                            {
+                              x: slot.x,
+                              y: slot.y,
+                              width: slot.width,
+                              height: slot.height,
+                            }
+                          )
+                        }
+                        className="inline-flex h-8 items-center gap-1 rounded-sm border border-rule-strong bg-white px-2.5 text-[11px] font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer"
+                      >
+                        <Crop size={12} />
+                        <span>Recadrer</span>
+                      </button>
+                    )}
+                    {hasFile && (
+                      <button
+                        type="button"
+                        onClick={() => setClearSlotTarget(slotMeta.key)}
+                        className="inline-flex h-8 items-center gap-1 rounded-sm border border-rule-strong bg-white px-2.5 text-[11px] font-medium text-taupe hover:border-rust-border hover:bg-rust-bg hover:text-rust transition cursor-pointer"
+                        title="Retirer cet emplacement"
+                      >
+                        <Trash2 size={12} />
+                        <span>Retirer</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. PUBLISHED PROJECTS (FULL CRUD) */}
+      <section className="rounded-sm border border-rule bg-white overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-rule bg-ivory-soft px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-2xl font-normal text-umber leading-tight">
+              Réalisations en ligne
+            </h2>
+            <p className="mt-0.5 text-xs text-stone font-mono tabular-nums">
+              {projects.length} projet(s) publié(s) · format {GALLERY_RATIO_LABEL} · cliquez pour modifier
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => openLibrary("pick_new_project")}
+            className="self-start sm:self-auto inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Ajouter une réalisation</span>
+          </button>
+        </div>
+
+        <div className="p-6">
+          {isLoadingProjects ? (
+            <div className="flex min-h-[120px] items-center justify-center">
+              <Loader2 size={20} className="animate-spin text-gold" />
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="rounded-sm border border-dashed border-rule-strong bg-ivory/50 py-10 text-center">
+              <p className="text-sm text-stone">Aucune réalisation publiée pour le moment.</p>
+              <button
+                type="button"
+                onClick={() => openLibrary("pick_new_project")}
+                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-sm bg-umber px-4 text-xs font-medium text-ivory hover:bg-gold transition cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>Créer la première réalisation</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {projects.map((project, idx) => {
+                const hasCover = Boolean(project.file);
+                const coverType = hasCover ? getMediaType({ name: project.file }) : null;
+                const subCount = Array.isArray(project.subimages) ? project.subimages.length : 0;
+
+                return (
+                  <div
+                    key={project.index}
+                    className="group flex flex-col overflow-hidden rounded-sm border border-rule bg-white transition hover:border-gold-border"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setEditingProject(project)}
+                      className="relative aspect-[16/10] w-full bg-cream overflow-hidden text-left cursor-pointer"
+                    >
+                      {hasCover ? (
+                        coverType === "video" ? (
+                          <div className="relative h-full w-full bg-umber">
+                            <video
+                              src={getMediaUrl(project)}
+                              className="h-full w-full object-cover"
+                              muted
+                              playsInline
+                              preload="metadata"
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center bg-umber/25">
+                              <Play size={16} className="text-gold-bright fill-gold-bright" />
+                            </div>
+                          </div>
+                        ) : (
+                          <img
+                            src={getMediaUrl(project)}
+                            alt={project.title || `Réalisation ${project.index}`}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        )
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center text-stone">
+                          <FileImage size={22} className="text-gold/60" />
+                          <span className="mt-1 text-[11px]">Couverture manquante</span>
+                        </div>
+                      )}
+                      <span className="absolute left-2 top-2 rounded-sm bg-umber/85 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-gold-bright">
+                        #{project.index}
+                      </span>
+                    </button>
+
+                    <div className="flex flex-1 flex-col justify-between gap-3 border-t border-rule p-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-umber">
+                          {project.title || `Réalisation #${project.index}`}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-stone">
+                          {project.description || "Aucune description"}
+                        </p>
+                        <p className="mt-1 font-mono text-[10px] text-stone-light tabular-nums">
+                          {subCount} média(s) associé(s)
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1.5 border-t border-rule pt-2.5">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveProject(idx, -1)}
+                            disabled={idx === 0 || isReordering}
+                            className="flex h-7 w-7 items-center justify-center rounded-sm border border-rule text-taupe hover:border-gold hover:text-gold disabled:opacity-30 cursor-pointer"
+                            title="Déplacer avant"
+                            aria-label="Déplacer avant"
+                          >
+                            <ArrowLeft size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveProject(idx, 1)}
+                            disabled={idx === projects.length - 1 || isReordering}
+                            className="flex h-7 w-7 items-center justify-center rounded-sm border border-rule text-taupe hover:border-gold hover:text-gold disabled:opacity-30 cursor-pointer"
+                            title="Déplacer après"
+                            aria-label="Déplacer après"
+                          >
+                            <ArrowRight size={12} />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingProject(project)}
+                            className="inline-flex h-7 items-center gap-1 rounded-sm bg-umber px-2.5 text-[11px] font-medium text-ivory hover:bg-gold transition cursor-pointer"
+                          >
+                            <Edit3 size={11} />
+                            <span>Modifier</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteProjectTarget(project)}
+                            className="flex h-7 w-7 items-center justify-center rounded-sm border border-rule text-taupe hover:border-rust-border hover:bg-rust-bg hover:text-rust transition cursor-pointer"
+                            title="Supprimer cette réalisation"
+                            aria-label="Supprimer cette réalisation"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. UPLOAD ZONE */}
       <section className="rounded-sm border border-rule bg-white overflow-hidden">
         <div className="flex items-center justify-between border-b border-rule bg-ivory-soft px-6 py-4">
           <div>
@@ -1330,7 +1234,7 @@ export default function DynamicEditor() {
               Importer des médias
             </h2>
             <p className="mt-0.5 text-xs text-stone">
-              Images et vidéos · sélection multiple ou glisser-déposer
+              JPG, PNG, WEBP, AVIF, GIF, MP4, WEBM, MOV · max 25 Mo/fichier · max 15 fichiers
             </p>
           </div>
           <div className="flex items-center gap-2 text-stone-light">
@@ -1341,73 +1245,80 @@ export default function DynamicEditor() {
 
         <div className="p-6">
           <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+            }}
             onClick={() => fileInputRef.current?.click()}
-            className={`cursor-pointer rounded-sm border border-dashed px-6 py-8 text-center transition ${
+            className={`cursor-pointer rounded-sm border border-dashed px-6 py-7 text-center transition ${
               dragActive
                 ? "border-gold bg-gold-soft/50"
                 : "border-rule-strong bg-ivory/60 hover:border-gold hover:bg-cream/40"
             }`}
           >
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-sm border border-rule bg-white text-gold">
-              <Upload size={18} strokeWidth={1.7} />
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-sm border border-rule bg-white text-gold">
+              <Upload size={17} strokeWidth={1.7} />
             </div>
-            <p className="mt-3 text-sm font-medium text-umber">
-              Déposez vos fichiers ici
-            </p>
-            <p className="mt-1 text-xs text-stone">
-              ou cliquez pour parcourir vos images et vidéos
+            <p className="mt-3 text-sm font-medium text-umber">Déposez vos fichiers ici</p>
+            <p className="mt-0.5 text-xs text-stone">
+              ou cliquez pour sélectionner vos images et vidéos
             </p>
             <input
               ref={fileInputRef}
               type="file"
               multiple
-              accept="image/*,video/*"
-              onChange={handleFileInput}
+              accept={ALLOWED_ACCEPT}
+              onChange={(e) => {
+                if (e.target.files) handleFiles(e.target.files);
+                e.target.value = "";
+              }}
               className="hidden"
             />
           </div>
 
           {selectedFiles.length > 0 && (
-            <div className="mt-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {selectedFiles.map((item) => (
                   <div
                     key={item.id}
-                    className="group relative overflow-hidden rounded-sm border border-rule bg-white"
+                    className="relative overflow-hidden rounded-sm border border-rule bg-white"
                   >
-                    <div className="aspect-video bg-cream">
-                      {item.type === "image" ? (
-                        <img
-                          src={item.preview}
-                          alt={item.file.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
+                    <div className="aspect-[16/10] bg-cream">
+                      {item.type === "video" ? (
                         <video
                           src={item.preview}
                           className="h-full w-full object-cover"
                           muted
                           controls
                         />
+                      ) : (
+                        <img
+                          src={item.preview}
+                          alt={item.file.name}
+                          className="h-full w-full object-cover"
+                        />
                       )}
                     </div>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        removeSelectedFile(item.id);
-                      }}
-                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-sm bg-umber/80 text-ivory transition hover:bg-rust cursor-pointer"
+                      onClick={() => removeSelectedFile(item.id)}
+                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-sm bg-umber/80 text-ivory hover:bg-rust cursor-pointer"
                       aria-label="Retirer ce fichier"
                     >
-                      <X size={13} />
+                      <X size={12} />
                     </button>
-                    <div className="border-t border-rule px-2.5 py-2">
-                      <span className="block truncate text-[11px] text-taupe">
+                    <div className="border-t border-rule px-2 py-1.5">
+                      <span className="block truncate text-[10px] text-taupe">
                         {item.file.name}
                       </span>
                     </div>
@@ -1415,24 +1326,22 @@ export default function DynamicEditor() {
                 ))}
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-rule">
-                <span className="text-xs text-stone font-mono tabular-nums">
+              <div className="flex items-center justify-between border-t border-rule pt-3">
+                <span className="font-mono text-xs text-stone tabular-nums">
                   {selectedFiles.length} fichier(s) prêt(s)
                 </span>
                 <button
                   type="button"
                   onClick={handleUpload}
                   disabled={isUploading}
-                  className="inline-flex h-10 items-center gap-2 rounded-sm bg-umber px-5 text-xs font-semibold uppercase tracking-[0.14em] text-ivory transition hover:bg-gold disabled:opacity-50 cursor-pointer"
+                  className="inline-flex h-10 items-center gap-2 rounded-sm bg-umber px-5 text-xs font-semibold uppercase tracking-[0.12em] text-ivory hover:bg-gold disabled:opacity-50 transition cursor-pointer"
                 >
                   {isUploading ? (
                     <Loader2 size={14} className="animate-spin" />
                   ) : (
                     <Upload size={14} />
                   )}
-                  <span>
-                    {isUploading ? "Importation..." : "Importer la sélection"}
-                  </span>
+                  <span>{isUploading ? "Importation..." : "Importer la sélection"}</span>
                 </button>
               </div>
             </div>
@@ -1440,55 +1349,63 @@ export default function DynamicEditor() {
         </div>
       </section>
 
-      {/* Media Grid Preview */}
+      {/* 4. MEDIA LIBRARY PREVIEW */}
       <section className="rounded-sm border border-rule bg-white overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-rule bg-ivory-soft px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-2xl font-normal text-umber leading-tight">
-              Médias disponibles
+              Médiathèque
             </h2>
             <p className="mt-0.5 text-xs text-stone font-mono tabular-nums">
-              {media.length} média(s) enregistré(s) · menu ⋮ pour placer ou recadrer
+              {media.length} fichier(s) · {unusedCount} inutilisé(s)
             </p>
           </div>
           {media.length > 0 && (
-            <button
-              type="button"
-              onClick={openMediaLibrary}
-              className="self-start sm:self-auto inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer whitespace-nowrap"
-            >
-              <Maximize2 size={13} />
-              <span>Ouvrir la bibliothèque</span>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => openLibrary("bulk_delete")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-taupe hover:border-rust-border hover:bg-rust-bg hover:text-rust transition cursor-pointer"
+              >
+                <Trash2 size={13} />
+                <span>Nettoyer / multi-supprimer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openLibrary("browse")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer"
+              >
+                <Maximize2 size={13} />
+                <span>Tout ouvrir</span>
+              </button>
+            </div>
           )}
         </div>
 
         <div className="p-6">
           {isLoadingMedia ? (
-            <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-stone">
+            <div className="flex min-h-[160px] flex-col items-center justify-center gap-2 text-stone">
               <Loader2 size={20} className="animate-spin text-gold" />
               <span className="text-xs">Chargement de la médiathèque...</span>
             </div>
           ) : media.length === 0 ? (
-            <p className="text-center text-sm text-stone py-10">
-              Aucun média disponible. Importez des photos ou vidéos ci-dessus.
+            <p className="py-10 text-center text-sm text-stone">
+              Aucun média disponible. Importez vos photos ou vidéos ci-dessus.
             </p>
           ) : (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {previewMedia.map((item) => renderMediaCard(item))}
+                {previewMedia.map((item) => renderMediaCard(item, false))}
               </div>
               {remainingMedia > 0 && (
                 <div className="mt-6 flex justify-center">
                   <button
                     type="button"
-                    onClick={openMediaLibrary}
+                    onClick={() => openLibrary("browse")}
                     className="inline-flex h-10 items-center gap-2 rounded-sm border border-rule-strong bg-ivory-soft px-5 text-xs font-medium text-umber hover:border-gold hover:bg-cream hover:text-gold transition cursor-pointer"
                   >
                     <Maximize2 size={14} />
-                    <span>
-                      Afficher les {remainingMedia} autre(s) média(s)
-                    </span>
+                    <span>Voir les {remainingMedia} autre(s) média(s)</span>
                   </button>
                 </div>
               )}
@@ -1497,152 +1414,61 @@ export default function DynamicEditor() {
         </div>
       </section>
 
-      {/* Published Projects Summary Strip */}
-      <section className="rounded-sm border border-rule bg-white overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-rule bg-ivory-soft px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-display text-2xl font-normal text-umber leading-tight">
-              Réalisations en ligne
-            </h2>
-            <p className="mt-0.5 text-xs text-stone font-mono tabular-nums">
-              {existingProjects.length} projet(s) publié(s) dans la galerie
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={(e) => openManageLibrary(e, "delete")}
-            className="self-start sm:self-auto inline-flex h-9 items-center gap-1.5 rounded-sm border border-rule-strong bg-white px-3.5 text-xs font-medium text-taupe hover:border-rust-border hover:bg-rust-bg hover:text-rust transition cursor-pointer whitespace-nowrap"
-          >
-            <Trash2 size={13} />
-            <span>Supprimer des réalisations</span>
-          </button>
-        </div>
+      {/* ============================================================
+          MODALS
+      ============================================================ */}
 
-        <div className="p-6">
-          {isLoadingProjects ? (
-            <div className="flex min-h-[110px] items-center justify-center">
-              <Loader2 size={18} className="animate-spin text-gold" />
-            </div>
-          ) : existingProjects.length === 0 ? (
-            <p className="text-center text-sm text-stone py-6">
-              Aucune réalisation enregistrée dans la galerie.
-            </p>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {existingProjects.map((project) => (
-                <div
-                  key={project.index}
-                  className="rounded-sm border border-rule bg-ivory/40 overflow-hidden"
-                >
-                  <div className="relative aspect-[4/3] bg-cream overflow-hidden">
-                    <img
-                      src={getMediaUrl(project)}
-                      alt={project.title || `Réalisation ${project.index}`}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                    <span className="absolute left-2 top-2 rounded-sm bg-umber/85 px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums text-gold-bright">
-                      #{project.index}
-                    </span>
-                  </div>
-                  <div className="px-2.5 py-2 border-t border-rule">
-                    <p className="truncate text-xs font-medium text-umber">
-                      {project.title || `Réalisation #${project.index}`}
-                    </p>
-                    <p className="text-[10px] font-mono tabular-nums text-stone-light mt-0.5">
-                      {Array.isArray(project.subimages)
-                        ? `${project.subimages.length} sous-média(s)`
-                        : "Couverture"}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Delete Media Modal */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
+      {/* Full Media Library Modal */}
+      {libraryOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5">
           <div
             className="absolute inset-0 bg-umber/65 backdrop-blur-xs"
-            onClick={closeDeleteInterface}
-          />
-          <div className="relative w-full max-w-md overflow-hidden rounded-sm border border-rule-strong bg-ivory shadow-2xl p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 shrink-0 rounded-sm bg-rust-bg border border-rust-border text-rust flex items-center justify-center">
-                <Trash2 size={16} />
-              </div>
-              <div>
-                <h2 className="font-display text-2xl font-normal text-umber leading-tight">
-                  Supprimer le média
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-stone">
-                  Cette action est définitive. Le fichier{" "}
-                  <span className="font-medium text-umber break-all">
-                    {deleteTarget.name || deleteTarget.originalName || deleteTarget.id}
-                  </span>{" "}
-                  sera retiré de la bibliothèque.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-rule">
-              <button
-                type="button"
-                onClick={closeDeleteInterface}
-                disabled={isDeleting}
-                className="h-9 rounded-sm border border-rule-strong bg-white px-4 text-xs font-medium text-taupe hover:text-umber transition cursor-pointer"
-              >
-                Annuler
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="h-9 rounded-sm bg-rust px-4 text-xs font-semibold text-ivory hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
-              >
-                {isDeleting ? "Suppression..." : "Supprimer"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Media Library & Gallery Manager Modal */}
-      {mediaLibraryOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5">
-          <div
-            className="absolute inset-0 bg-umber/65 backdrop-blur-xs"
-            onClick={closeMediaLibrary}
+            onClick={closeLibrary}
           />
           <div className="relative flex h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-sm border border-rule-strong bg-ivory shadow-2xl">
-            {/* Modal Header */}
-            <div className="shrink-0 border-b border-rule px-5 py-4 flex justify-between items-center bg-white">
+            <div className="shrink-0 flex items-center justify-between gap-4 border-b border-rule bg-white px-5 py-4">
               <div>
                 <h2 className="font-display text-2xl font-normal text-umber leading-tight">
-                  {manageLibraryMode
-                    ? manageTab === "assign"
-                      ? "Lier des sous-médias"
-                      : "Supprimer des réalisations"
-                    : "Bibliothèque média"}
+                  {libraryPurpose === "pick_slot" && libraryTargetSlot
+                    ? `Choisir un visuel — ${HOMEPAGE_SLOTS[libraryTargetSlot]?.label}`
+                    : libraryPurpose === "pick_new_project"
+                      ? "Choisir la couverture d'une nouvelle réalisation"
+                      : libraryPurpose === "bulk_delete"
+                        ? "Supprimer plusieurs médias"
+                        : "Bibliothèque média"}
                 </h2>
-                <p className="text-xs font-mono tabular-nums text-stone mt-0.5">
-                  {filteredMedia.length} média(s) trouvé(s)
+                <p className="mt-0.5 font-mono text-xs tabular-nums text-stone">
+                  {filteredMedia.length} média(s) · {unusedCount} inutilisé(s)
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                {libraryPurpose === "browse" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLibraryPurpose("bulk_delete");
+                      setSelectedMediaIds([]);
+                    }}
+                    className="h-9 rounded-sm border border-rule-strong bg-ivory-soft px-3 text-xs font-medium text-taupe hover:border-rust-border hover:bg-rust-bg hover:text-rust transition cursor-pointer"
+                  >
+                    Multi-supprimer
+                  </button>
+                )}
+                {libraryPurpose === "bulk_delete" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLibraryPurpose("browse");
+                      setSelectedMediaIds([]);
+                    }}
+                    className="h-9 rounded-sm border border-rule-strong bg-ivory-soft px-3 text-xs font-medium text-umber hover:border-gold transition cursor-pointer"
+                  >
+                    Mode normal
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={toggleManageModeInLibrary}
-                  className="h-9 px-3.5 rounded-sm border border-rule-strong bg-ivory-soft text-xs font-medium text-umber hover:border-gold hover:text-gold transition cursor-pointer whitespace-nowrap"
-                >
-                  {manageLibraryMode ? "Mode standard" : "Gérer la galerie"}
-                </button>
-                <button
-                  type="button"
-                  onClick={closeMediaLibrary}
+                  onClick={closeLibrary}
                   className="p-2 rounded-sm text-stone hover:text-umber hover:bg-cream transition cursor-pointer"
                   aria-label="Fermer"
                 >
@@ -1651,237 +1477,118 @@ export default function DynamicEditor() {
               </div>
             </div>
 
-            {/* Manage Tabs */}
-            {manageLibraryMode && (
-              <div className="flex border-b border-rule bg-ivory-soft px-5 gap-2 overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setManageTab("assign")}
-                  className={`py-3 px-3 text-xs font-semibold border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition ${
-                    manageTab === "assign"
-                      ? "border-gold text-gold"
-                      : "border-transparent text-stone hover:text-umber"
-                  }`}
-                >
-                  <PlusCircle size={14} />
-                  <span>1. Sélectionner &amp; lier sous-médias</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setManageTab("delete");
-                    loadExistingProjects();
-                  }}
-                  className={`py-3 px-3 text-xs font-semibold border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition ${
-                    manageTab === "delete"
-                      ? "border-rust text-rust"
-                      : "border-transparent text-stone hover:text-umber"
-                  }`}
-                >
-                  <Trash2 size={14} />
-                  <span>
-                    2. Supprimer des réalisations ({existingProjects.length})
-                  </span>
-                </button>
-              </div>
-            )}
-
-            {/* Search & Filter */}
-            {(!manageLibraryMode || manageTab === "assign") && (
-              <div className="px-5 py-3.5 border-b border-rule bg-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2 rounded-sm border border-rule-strong bg-ivory-soft px-3 h-9 w-full sm:max-w-md focus-within:border-gold focus-within:bg-white transition">
-                  <Search size={14} className="text-stone-light shrink-0" />
-                  <input
-                    type="text"
-                    value={mediaSearch}
-                    onChange={(e) => setMediaSearch(e.target.value)}
-                    placeholder="Rechercher par nom de fichier..."
-                    className="w-full bg-transparent text-xs text-umber placeholder:text-stone-light outline-none"
-                  />
-                  {mediaSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setMediaSearch("")}
-                      className="text-stone hover:text-umber cursor-pointer"
-                      aria-label="Effacer la recherche"
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 self-start sm:self-auto">
-                  {[
-                    ["all", "Tous"],
-                    ["image", "Images"],
-                    ["video", "Vidéos"],
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setMediaTypeFilter(key)}
-                      className={`px-3 py-1.5 text-xs rounded-sm font-medium transition cursor-pointer ${
-                        mediaTypeFilter === key
-                          ? "bg-umber text-ivory"
-                          : "bg-cream/80 text-taupe hover:bg-sand"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Assign Index Bar */}
-            {manageLibraryMode && manageTab === "assign" && (
-              <div className="px-5 py-3 bg-gold-soft/60 border-b border-gold-border flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-umber">
-                  Sélectionnez les sous-médias puis indiquez le numéro de la réalisation cible :
-                </span>
+            {/* Search & Filter Pills */}
+            <div className="shrink-0 flex flex-col gap-3 border-b border-rule bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex h-9 w-full items-center gap-2 rounded-sm border border-rule-strong bg-ivory-soft px-3 sm:max-w-md focus-within:border-gold focus-within:bg-white">
+                <Search size={14} className="shrink-0 text-stone-light" />
                 <input
-                  type="number"
-                  min="1"
-                  value={libraryIndex}
-                  onChange={(e) =>
-                    setLibraryIndex(e.target.value.replace(/[^0-9]/g, ""))
-                  }
-                  placeholder="Index (ex: 1)"
-                  className="h-8 w-32 rounded-sm border border-gold-border bg-white px-2.5 font-mono text-xs text-center font-semibold text-umber outline-none focus:border-gold tabular-nums"
+                  type="text"
+                  value={librarySearch}
+                  onChange={(e) => setLibrarySearch(e.target.value)}
+                  placeholder="Rechercher par nom de fichier..."
+                  className="w-full bg-transparent text-xs text-umber outline-none"
                 />
+                {librarySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setLibrarySearch("")}
+                    className="text-stone hover:text-umber cursor-pointer"
+                    aria-label="Effacer"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
               </div>
-            )}
 
-            {/* Library Body */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  ["all", "Tous"],
+                  ["image", "Images"],
+                  ["video", "Vidéos"],
+                  ["used", "Utilisés"],
+                  ["unused", "Inutilisés"],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setLibraryFilter(key)}
+                    className={`rounded-sm px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                      libraryFilter === key
+                        ? "bg-umber text-ivory"
+                        : "bg-cream/80 text-taupe hover:bg-sand"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Grid */}
             <div className="min-h-0 flex-1 overflow-y-auto p-5">
-              {manageLibraryMode && manageTab === "delete" ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                  {existingProjects.map((project) => {
-                    const isSelected = selectedDeleteIndices.includes(
-                      project.index
-                    );
-                    return (
-                      <div
-                        key={project.index}
-                        onClick={() =>
-                          !isDeletingProjects &&
-                          toggleProjectDeleteSelection(project.index)
-                        }
-                        className={`cursor-pointer overflow-hidden rounded-sm border bg-white p-2 transition ${
-                          isSelected
-                            ? "border-rust ring-2 ring-rust/20"
-                            : "border-rule hover:border-gold-border"
-                        }`}
-                      >
-                        <div className="relative aspect-video bg-cream rounded-sm mb-2 overflow-hidden">
-                          <img
-                            src={getMediaUrl(project)}
-                            alt={project.title || `Réalisation ${project.index}`}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                          <div className="absolute left-1.5 top-1.5 bg-umber/85 text-gold-bright px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-medium tabular-nums">
-                            #{project.index}
-                          </div>
-                          <div
-                            className={`absolute right-1.5 top-1.5 h-5 w-5 rounded-sm border flex items-center justify-center ${
-                              isSelected
-                                ? "bg-rust text-ivory border-rust"
-                                : "bg-white/90 text-transparent border-rule-strong"
-                            }`}
-                          >
-                            <Check size={12} />
-                          </div>
-                        </div>
-                        <p className="truncate text-xs font-medium text-umber">
-                          {project.title || `Réalisation #${project.index}`}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
+              {displayedLibraryMedia.length === 0 ? (
+                <p className="py-12 text-center text-sm text-stone">
+                  Aucun média ne correspond à ce filtre.
+                </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                    {displayedLibraryMedia.map((item) =>
-                      renderMediaCard(item, true)
-                    )}
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                    {displayedLibraryMedia.map((item) => renderMediaCard(item, true))}
                   </div>
-
                   {!showAllInLibrary && remainingLibraryCount > 0 && (
-                    <div className="mt-6 flex flex-col items-center justify-center gap-2 py-4">
+                    <div className="mt-6 flex justify-center">
                       <button
                         type="button"
                         onClick={() => setShowAllInLibrary(true)}
-                        className="inline-flex h-10 items-center gap-2 rounded-sm bg-umber px-5 text-xs font-semibold text-ivory hover:bg-gold transition cursor-pointer"
+                        className="inline-flex h-9 items-center gap-2 rounded-sm bg-umber px-4 text-xs font-medium text-ivory hover:bg-gold transition cursor-pointer"
                       >
-                        <Maximize2 size={14} />
-                        <span>
-                          Charger tous les médias ({remainingLibraryCount}{" "}
-                          restants)
-                        </span>
+                        <Maximize2 size={13} />
+                        <span>Afficher les {remainingLibraryCount} restant(s)</span>
                       </button>
-                      <span className="text-[11px] font-mono tabular-nums text-stone-light">
-                        Affichage de {displayedLibraryMedia.length} sur{" "}
-                        {filteredMedia.length} médias
-                      </span>
                     </div>
                   )}
                 </>
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="border-t border-rule px-5 py-3.5 flex justify-between items-center bg-white">
+            {/* Footer */}
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-rule bg-white px-5 py-3.5">
               <div className="flex items-center gap-3">
-                <span className="text-xs font-mono tabular-nums text-stone">
-                  {manageLibraryMode && manageTab === "assign"
-                    ? `${selectedLibraryItems.length} sélectionné(s)`
+                <span className="font-mono text-xs tabular-nums text-stone">
+                  {libraryPurpose === "bulk_delete"
+                    ? `${selectedMediaIds.length} sélectionné(s)`
                     : `${displayedLibraryMedia.length} sur ${filteredMedia.length} média(s)`}
                 </span>
-
-                {!manageLibraryMode &&
-                  !showAllInLibrary &&
-                  remainingLibraryCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllInLibrary(true)}
-                      className="text-xs font-semibold text-gold hover:underline cursor-pointer"
-                    >
-                      Tout afficher ({filteredMedia.length})
-                    </button>
-                  )}
+                {libraryPurpose === "bulk_delete" && unusedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const unusedIds = media
+                        .filter((m) => !(usageMap.get(m.id || m.name)?.length))
+                        .map((m) => m.id || m.name);
+                      setSelectedMediaIds(unusedIds);
+                    }}
+                    className="text-xs font-medium text-gold hover:underline cursor-pointer"
+                  >
+                    Sélectionner tous les inutilisés ({unusedCount})
+                  </button>
+                )}
               </div>
 
-              {manageLibraryMode && manageTab === "assign" && (
+              {libraryPurpose === "bulk_delete" && (
                 <button
                   type="button"
-                  onClick={handleApplyLibrary}
-                  disabled={
-                    !selectedLibraryItems.length ||
-                    !isLibraryIndexValid ||
-                    isApplyingLibrary
-                  }
-                  className="h-9 rounded-sm bg-umber px-5 text-xs font-semibold text-ivory hover:bg-gold disabled:opacity-45 transition cursor-pointer"
+                  disabled={!selectedMediaIds.length}
+                  onClick={() => {
+                    const targets = media.filter((m) =>
+                      selectedMediaIds.includes(m.id || m.name)
+                    );
+                    if (targets.length) setDeleteMediaTargets(targets);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-rust px-4 text-xs font-semibold text-ivory hover:opacity-90 disabled:opacity-45 transition cursor-pointer"
                 >
-                  {isApplyingLibrary
-                    ? "Enregistrement..."
-                    : `Associer au projet #${libraryIndex || "?"}`}
-                </button>
-              )}
-
-              {manageLibraryMode && manageTab === "delete" && (
-                <button
-                  type="button"
-                  onClick={handleBatchDeleteProjects}
-                  disabled={
-                    !selectedDeleteIndices.length || isDeletingProjects
-                  }
-                  className="h-9 rounded-sm bg-rust px-5 text-xs font-semibold text-ivory hover:opacity-90 disabled:opacity-45 transition cursor-pointer"
-                >
-                  {isDeletingProjects
-                    ? "Suppression..."
-                    : `Supprimer (${selectedDeleteIndices.length})`}
+                  <Trash2 size={13} />
+                  <span>Supprimer ({selectedMediaIds.length})</span>
                 </button>
               )}
             </div>
@@ -1890,126 +1597,146 @@ export default function DynamicEditor() {
       )}
 
       {/* Crop & Assignment Modal */}
-      {mediaEditor && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-2 sm:p-6">
+      <CropEditorModal
+        editor={cropEditor}
+        isSaving={isSavingCrop}
+        onClose={() => setCropEditor(null)}
+        onSave={handleSaveCropEditor}
+      />
+
+      {/* Project Edit Modal */}
+      <ProjectEditModal
+        project={editingProject}
+        allMedia={media}
+        isSaving={isSavingProject}
+        onClose={() => setEditingProject(null)}
+        onSave={handleSaveProjectEdit}
+        onDelete={(proj) => setDeleteProjectTarget(proj)}
+        onRequestCropCover={openCoverRecropForProject}
+      />
+
+      {/* Clear Homepage Slot Confirm */}
+      {clearSlotTarget && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
           <div
-            className="absolute inset-0 bg-umber/70 backdrop-blur-xs"
-            onClick={closeMediaEditor}
+            className="absolute inset-0 bg-umber/65 backdrop-blur-xs"
+            onClick={() => !isDeleting && setClearSlotTarget(null)}
           />
-          <div className="relative flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-sm border border-rule-strong bg-ivory shadow-2xl p-5 sm:p-6">
-            <div className="flex justify-between items-center pb-4 border-b border-rule">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold">
-                  Placement &amp; cadrage
-                </p>
-                <h2 className="font-display text-2xl font-normal text-umber leading-tight">
-                  {mediaEditor.label}
-                </h2>
-                <p className="text-xs text-stone mt-0.5">
-                  {mediaEditor.type === "video"
-                    ? "Cette vidéo sera affichée en plein écran dans cet emplacement."
-                    : "Déplacez le cadre doré ou utilisez la poignée en bas à droite pour ajuster la zone visible."}
-                </p>
-              </div>
+          <div className="relative w-full max-w-md rounded-sm border border-rule-strong bg-ivory p-6 shadow-2xl space-y-4">
+            <h3 className="font-display text-2xl font-normal text-umber">
+              Retirer « {HOMEPAGE_SLOTS[clearSlotTarget]?.label} » ?
+            </h3>
+            <p className="text-xs leading-relaxed text-stone">
+              L&apos;emplacement reviendra à son visuel par défaut. Le fichier restera disponible dans votre médiathèque.
+            </p>
+            <div className="flex justify-end gap-2 border-t border-rule pt-3">
               <button
                 type="button"
-                onClick={closeMediaEditor}
-                className="p-2 rounded-sm text-stone hover:text-umber hover:bg-cream transition cursor-pointer"
-                aria-label="Fermer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="my-5 flex items-center justify-center rounded-sm border border-rule bg-cream/70 p-4">
-              <div className="relative inline-block max-h-[50vh] overflow-hidden rounded-sm bg-umber">
-                {mediaEditor.type === "video" ? (
-                  <video
-                    src={getMediaUrl(mediaEditor.item)}
-                    controls
-                    autoPlay
-                    muted
-                    loop
-                    className="max-h-[50vh] rounded-sm"
-                  />
-                ) : (
-                  <>
-                    <img
-                      ref={editorMediaRef}
-                      src={getMediaUrl(mediaEditor.item)}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="pointer-events-none max-h-[50vh] object-contain"
-                      onLoad={handleEditorMediaLoad}
-                    />
-                    {renderCrop()}
-                  </>
-                )}
-              </div>
-            </div>
-
-            {mediaEditor.slot === "gallery" && (
-              <div className="grid gap-3 sm:grid-cols-3 mb-5">
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-taupe mb-1">
-                    Index *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={galleryIndex}
-                    onChange={(e) =>
-                      setGalleryIndex(e.target.value.replace(/[^0-9]/g, ""))
-                    }
-                    placeholder="ex: 1"
-                    className="h-10 w-full rounded-sm border border-rule-strong bg-white px-3 font-mono text-xs tabular-nums text-umber outline-none focus:border-gold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-taupe mb-1">
-                    Titre (facultatif)
-                  </label>
-                  <input
-                    type="text"
-                    value={galleryTitle}
-                    onChange={(e) => setGalleryTitle(e.target.value)}
-                    placeholder="ex: Ravalement maison de ville"
-                    className="h-10 w-full rounded-sm border border-rule-strong bg-white px-3 text-xs text-umber outline-none focus:border-gold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-taupe mb-1">
-                    Description (facultative)
-                  </label>
-                  <input
-                    type="text"
-                    value={galleryDescription}
-                    onChange={(e) => setGalleryDescription(e.target.value)}
-                    placeholder="Courte note sur le chantier"
-                    className="h-10 w-full rounded-sm border border-rule-strong bg-white px-3 text-xs text-umber outline-none focus:border-gold"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-4 border-t border-rule">
-              <button
-                type="button"
-                onClick={closeMediaEditor}
-                className="h-10 rounded-sm border border-rule-strong bg-white px-4 text-xs font-medium text-taupe hover:text-umber transition cursor-pointer"
+                onClick={() => setClearSlotTarget(null)}
+                disabled={isDeleting}
+                className="h-9 rounded-sm border border-rule-strong bg-white px-4 text-xs font-medium text-taupe hover:text-umber cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="button"
-                onClick={applyMedia}
-                disabled={
-                  isSavingMedia ||
-                  (mediaEditor.slot === "gallery" && !isGalleryIndexValid)
-                }
-                className="h-10 rounded-sm bg-umber px-6 text-xs font-semibold uppercase tracking-[0.12em] text-ivory hover:bg-gold disabled:opacity-45 transition cursor-pointer"
+                onClick={handleConfirmClearSlot}
+                disabled={isDeleting}
+                className="h-9 rounded-sm bg-rust px-4 text-xs font-semibold text-ivory hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
-                {isSavingMedia ? "Enregistrement..." : "Appliquer"}
+                {isDeleting ? "Retrait..." : "Retirer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Project Confirm */}
+      {deleteProjectTarget && (
+        <div className="fixed inset-0 z-[310] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-umber/65 backdrop-blur-xs"
+            onClick={() => !isDeleting && setDeleteProjectTarget(null)}
+          />
+          <div className="relative w-full max-w-md rounded-sm border border-rule-strong bg-ivory p-6 shadow-2xl space-y-4">
+            <h3 className="font-display text-2xl font-normal text-umber">
+              Supprimer la réalisation #{deleteProjectTarget.index} ?
+            </h3>
+            <p className="text-xs leading-relaxed text-stone">
+              Cette fiche projet sera retirée de la galerie publique. Les fichiers images/vidéos resteront conservés dans la médiathèque.
+            </p>
+            <div className="flex justify-end gap-2 border-t border-rule pt-3">
+              <button
+                type="button"
+                onClick={() => setDeleteProjectTarget(null)}
+                disabled={isDeleting}
+                className="h-9 rounded-sm border border-rule-strong bg-white px-4 text-xs font-medium text-taupe hover:text-umber cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteProject}
+                disabled={isDeleting}
+                className="h-9 rounded-sm bg-rust px-4 text-xs font-semibold text-ivory hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting ? "Suppression..." : "Supprimer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Raw Media Confirm (With Usage Warnings!) */}
+      {deleteMediaTargets && (
+        <div className="fixed inset-0 z-[320] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-umber/65 backdrop-blur-xs"
+            onClick={() => !isDeleting && setDeleteMediaTargets(null)}
+          />
+          <div className="relative w-full max-w-md rounded-sm border border-rule-strong bg-ivory p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-rust-border bg-rust-bg text-rust">
+                <Trash2 size={16} />
+              </div>
+              <div>
+                <h3 className="font-display text-2xl font-normal text-umber leading-tight">
+                  {deleteMediaTargets.length === 1
+                    ? "Supprimer ce média ?"
+                    : `Supprimer ${deleteMediaTargets.length} médias ?`}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-stone">
+                  Cette suppression est définitive sur le serveur.
+                </p>
+              </div>
+            </div>
+
+            {deleteMediaWarnings.length > 0 && (
+              <div className="rounded-sm border border-rust-border bg-rust-bg px-3.5 py-2.5 text-xs text-rust">
+                <p className="font-semibold">Attention : fichier(s) actuellement utilisé(s) dans :</p>
+                <p className="mt-1">{deleteMediaWarnings.join(" · ")}</p>
+                <p className="mt-1 text-[11px] opacity-90">
+                  Ces emplacements seront automatiquement nettoyés après suppression.
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-rule pt-3">
+              <button
+                type="button"
+                onClick={() => setDeleteMediaTargets(null)}
+                disabled={isDeleting}
+                className="h-9 rounded-sm border border-rule-strong bg-white px-4 text-xs font-medium text-taupe hover:text-umber cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteMedia}
+                disabled={isDeleting}
+                className="h-9 rounded-sm bg-rust px-4 text-xs font-semibold text-ivory hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting ? "Suppression..." : "Supprimer définitivement"}
               </button>
             </div>
           </div>
