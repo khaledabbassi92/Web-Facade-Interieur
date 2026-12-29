@@ -44,6 +44,7 @@ export default function Footer() {
   }, []);
 
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
+  const mailtoHref = textData.email ? `mailto:${textData.email.trim()}` : null;
   const gmailHref = textData.email
     ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`
     : null;
@@ -153,13 +154,23 @@ export default function Footer() {
                   <span>{textData.phone}</span>
                 </a>
               )}
-              {textData.email && gmailHref && (
+              {textData.email && mailtoHref && (
                 <a
-                  href={gmailHref} target="_blank" rel="noopener noreferrer"
+                  href={mailtoHref}
                   className="flex items-center gap-3 text-sm text-ivory/85 transition-colors hover:text-gold-bright break-all"
                 >
                   <Mail size={15} strokeWidth={1.6} className="shrink-0 text-gold-bright" />
                   <span>{textData.email}</span>
+                </a>
+              )}
+              {gmailHref && (
+                <a
+                  href={gmailHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ml-7 inline-block text-xs text-ivory/60 underline underline-offset-4 transition-colors hover:text-gold-bright"
+                >
+                  Ouvrir dans Gmail
                 </a>
               )}
               <div className="pt-2 text-xs leading-relaxed text-ivory/50">
