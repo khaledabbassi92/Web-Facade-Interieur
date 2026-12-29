@@ -44,7 +44,9 @@ export default function Footer() {
   }, []);
 
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
-  const gmailHref = textData.email\n    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`\n    : null;
+  const gmailHref = textData.email
+    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(textData.email.trim())}`
+    : null;
 
   return (
     <footer className="bg-umber text-ivory">
