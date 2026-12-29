@@ -29,7 +29,6 @@ export default function Contact() {
     address: "",
   });
   const [copiedField, setCopiedField] = useState(null);
-  const [emailFeedback, setEmailFeedback] = useState(false);
   const [highlighted, setHighlighted] = useState(false);
 
   useEffect(() => {
@@ -91,23 +90,10 @@ export default function Contact() {
     }
   };
 
-  const handleEmailClick = (e) => {
-    if (e) e.preventDefault();
-    if (!textData.email) return;
-    copyValue("email", textData.email.trim());
-    setEmailFeedback(true);
-  };
-
   const cleanEmail = textData.email.trim();
   const phoneHref = textData.phone ? `tel:${textData.phone.replace(/[^\d+]/g, "")}` : null;
   const emailSubject = encodeURIComponent("Demande de devis - Mira Rénovation Intérieure");
   const mailtoHref = cleanEmail ? `mailto:${cleanEmail}?subject=${emailSubject}` : null;
-  const gmailHref = cleanEmail
-    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(cleanEmail)}&su=${emailSubject}`
-    : null;
-  const outlookHref = cleanEmail
-    ? `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(cleanEmail)}&subject=${emailSubject}`
-    : null;
 
   return (
     <div className="overflow-x-hidden bg-ivory text-umber">
@@ -159,6 +145,8 @@ export default function Contact() {
                   {phoneHref ? (
                     <a
                       href={phoneHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="mt-1.5 block font-display text-3xl font-bold tabular-nums tracking-[-0.02em] text-umber transition-colors hover:text-gold"
                     >
                       {textData.phone}
@@ -222,14 +210,15 @@ export default function Contact() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-stone">
                     Courrier électronique
                   </p>
-                  {cleanEmail ? (
-                    <button
-                      type="button"
-                      onClick={handleEmailClick}
-                      className="mt-1.5 block break-all text-left font-display text-2xl font-bold tracking-[-0.02em] text-umber transition-colors hover:text-gold sm:text-3xl cursor-pointer"
+                  {mailtoHref ? (
+                    <a
+                      href={mailtoHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 block break-all font-display text-2xl font-bold tracking-[-0.02em] text-umber transition-colors hover:text-gold sm:text-3xl"
                     >
                       {textData.email}
-                    </button>
+                    </a>
                   ) : (
                     <p className="mt-1.5 font-display text-3xl font-bold text-umber">—</p>
                   )}
@@ -367,6 +356,8 @@ export default function Contact() {
                 {phoneHref && (
                   <a
                     href={phoneHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex h-12 items-center justify-center gap-2 rounded-sm bg-umber text-sm font-semibold text-ivory transition-colors hover:bg-gold-bright hover:text-umber"
                   >
                     <span>Appeler directement</span>
@@ -374,72 +365,16 @@ export default function Contact() {
                   </a>
                 )}
                 {mailtoHref && (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!emailFeedback) copyValue("email", cleanEmail);
-                        setEmailFeedback((prev) => !prev);
-                      }}
-                      aria-expanded={emailFeedback}
-                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold cursor-pointer"
-                    >
-                      <Mail size={15} strokeWidth={1.9} />
-                      <span>Envoyer un e-mail</span>
-                    </button>
-                    <AnimatePresence>
-                      {emailFeedback && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.18 }}
-                          className="mt-2.5 rounded-sm border border-gold-border bg-ivory p-3.5 text-xs text-taupe"
-                        >
-                          <p className="flex items-center justify-between gap-2">
-                            <span className="truncate font-semibold text-umber">{cleanEmail}</span>
-                            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-gold">
-                              <Check size={12} strokeWidth={2.5} />
-                              <span>Copiée</span>
-                            </span>
-                          </p>
-                          <div className="mt-3 grid grid-cols-2 gap-2">
-                            {gmailHref && (
-                              <a
-                                href={gmailHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-9 items-center justify-center gap-1 rounded-sm bg-umber px-2.5 text-[11.5px] font-semibold text-ivory transition-colors hover:bg-gold-bright hover:text-umber"
-                              >
-                                <span>Gmail</span>
-                                <ArrowUpRight size={12} />
-                              </a>
-                            )}
-                            {outlookHref && (
-                              <a
-                                href={outlookHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-9 items-center justify-center gap-1 rounded-sm border border-rule-strong bg-white px-2.5 text-[11.5px] font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
-                              >
-                                <span>Outlook</span>
-                                <ArrowUpRight size={12} />
-                              </a>
-                            )}
-                          </div>
-                          <a
-                            href={mailtoHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-2 inline-flex h-8 w-full items-center justify-center gap-1 rounded-sm border border-rule bg-ivory-soft text-[11.5px] font-medium text-stone transition-colors hover:border-gold hover:text-umber"
-                          >
-                            <span>Ouvrir l&rsquo;application e-mail</span>
-                            <ArrowUpRight size={12} />
-                          </a>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                  <a
+                    href={mailtoHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-rule-strong bg-white text-sm font-semibold text-umber transition-colors hover:border-gold hover:text-gold"
+                  >
+                    <Mail size={15} strokeWidth={1.9} />
+                    <span>Envoyer un e-mail</span>
+                    <ArrowUpRight size={14} />
+                  </a>
                 )}
                 <Link
                   to="/reviews"

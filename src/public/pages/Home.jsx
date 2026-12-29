@@ -519,6 +519,8 @@ export default function Home() {
                   {companyInfo.phone && phoneHref && (
                     <a
                       href={phoneHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="mt-5 flex w-full items-center justify-between gap-3 rounded-sm border border-gold-bright/45 bg-gold-bright/10 px-4 py-2.5 text-sm font-semibold text-gold-bright transition-colors hover:border-gold-bright hover:bg-gold-bright hover:text-umber"
                     >
                       <span className="inline-flex items-center gap-2 font-mono tabular-nums">
@@ -1275,6 +1277,8 @@ export default function Home() {
               {companyInfo.phone && phoneHref && (
                 <a
                   href={phoneHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex h-12 items-center gap-2.5 rounded-sm border border-white/35 px-6 text-sm font-medium text-white transition-colors hover:border-gold-bright hover:text-gold-bright tabular-nums whitespace-nowrap"
                 >
                   <Phone size={15} />
@@ -1286,7 +1290,12 @@ export default function Home() {
             {(companyInfo.email || companyInfo.address) && (
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-white/72">
                 {companyInfo.email && (
-                  <a href={`mailto:${companyInfo.email}`} className="inline-flex items-center gap-2 hover:text-gold-bright transition-colors">
+                  <a
+                    href={`mailto:${companyInfo.email.trim()}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 hover:text-gold-bright transition-colors"
+                  >
                     <Mail size={14} className="text-gold-bright" />
                     <span>{companyInfo.email}</span>
                   </a>

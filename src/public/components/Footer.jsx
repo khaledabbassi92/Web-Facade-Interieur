@@ -141,6 +141,8 @@ export default function Footer() {
               {textData.phone && phoneHref && (
                 <a
                   href={phoneHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-3 text-sm text-ivory/85 transition-colors hover:text-gold-bright tabular-nums"
                 >
                   <Phone size={15} strokeWidth={1.6} className="shrink-0 text-gold-bright" />
@@ -149,7 +151,9 @@ export default function Footer() {
               )}
               {textData.email && (
                 <a
-                  href={`mailto:${textData.email}`}
+                  href={`mailto:${textData.email.trim()}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-3 text-sm text-ivory/85 transition-colors hover:text-gold-bright break-all"
                 >
                   <Mail size={15} strokeWidth={1.6} className="shrink-0 text-gold-bright" />
